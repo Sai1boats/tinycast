@@ -853,6 +853,17 @@ run plan-usage-test        Tinycast/Features/Settings/AppSettingsKey.swift \
                            Tinycast/Features/AI/Model/*.swift \
                            Tinycast/Features/AI/Service/PlanUsageMonitor.swift \
                            Tinycast/Platform/NotificationToken.swift
+run opencode-catalog-test  Tinycast/Features/AI/Model/*.swift \
+                           Tinycast/Platform/ExecutableLocator.swift Tinycast/Platform/ProcessExit.swift \
+                           Tinycast/Platform/AppPaths.swift \
+                           Tinycast/Features/AI/Service/AIProvider.swift \
+                           Tinycast/Features/AI/Service/AIToolLoopProvider.swift \
+                           Tinycast/Features/AI/Service/InstalledCLIProvider.swift \
+                           Tinycast/Features/AI/Service/InstalledAIManager.swift \
+                           Tinycast/Features/AI/Service/InstalledAIProbe.swift \
+                           Tinycast/Features/AI/Service/OpenCodeCatalogService.swift \
+                           Tinycast/Features/AI/Service/OpenCodeServer.swift \
+                           Tinycast/Features/AI/Service/OpenCodeMCPBridge.swift
 run opencode-mcp-test      Tinycast/Features/AI/Model/*.swift \
                            Tinycast/Platform/ExecutableLocator.swift Tinycast/Platform/ProcessExit.swift \
                            Tinycast/Features/AI/Service/AIProvider.swift \
