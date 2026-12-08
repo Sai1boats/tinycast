@@ -629,6 +629,7 @@ run slow snippets-test     Tinycast/Platform/NotificationToken.swift \
                            Tinycast/Features/Snippets/Model/*.swift \
                            Tinycast/Features/Snippets/Service/*.swift \
                            Tinycast/Features/Snippets/UI/SnippetEditorSession.swift \
+                           Tinycast/Features/Snippets/UI/SnippetArgumentsState.swift \
                            Tinycast/Features/TextInjection/Service/*.swift
 run remote-sync-test       Tinycast/Features/RemoteSync/Model/*.swift \
                            Tinycast/Features/RemoteSync/Service/*.swift "${todo_sources[@]}" \

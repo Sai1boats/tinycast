@@ -44,7 +44,9 @@ struct DialogView: View {
                     @Bindable var state = state
                     TextField("Name", text: $state.text).dialogTextField()
                 case .volume(let volume): VolumeSlider(state: volume)
-                case .snippetArguments(let arguments): SnippetArgumentFields(state: arguments)
+                case .snippetArguments(let arguments):
+                    SnippetArgumentFields(
+                        state: arguments, onSubmit: { onChoose(request.defaultIndex) })
                 case .clipboardText(let state): ClipboardEditField(state: state)
                 case nil: EmptyView()
                 }
