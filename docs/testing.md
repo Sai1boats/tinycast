@@ -811,6 +811,8 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - No Changelog or Check for Updates entry appears in the palette, menu bar, app menu or About.
 - General has no automatic-update toggle; opening Extensions offers no version checks or update buttons.
 - Every pane renders and the sidebar switches without flicker
+- Saving a new quicklink, snippet or custom command shows a creation HUD. Saving an edit shows a
+  save HUD. A failed save leaves the editor open with its error.
 - A feature switch takes effect in the launcher immediately; every setting survives relaunch
 - Export produces a `.tinycast`; import applies it and reports a per-category summary
 - Untick a category on export, and the import picker greys that row out rather than offering it
