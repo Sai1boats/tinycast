@@ -13,7 +13,7 @@ enum PaletteEscapeAction: Equatable {
 
     static func resolve(
         menuOpen: Bool, menuQuery: String, argumentFocused: Bool, query: String, mode: PaletteMode,
-        canGoBack: Bool, behavior: EscapeKeyBehavior
+        canGoBack: Bool, behavior: EscapeKeyBehavior, compactRootExpanded: Bool = false
     ) -> Self {
         if menuOpen { return menu(query: menuQuery) }
         // An argument field is a step deeper than the query, so it is left before anything clears.

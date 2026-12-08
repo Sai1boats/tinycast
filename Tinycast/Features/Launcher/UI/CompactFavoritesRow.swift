@@ -2,21 +2,19 @@ import SwiftUI
 
 /// Overflow is a button rather than a slot, so no favorite loses its digit to it.
 struct CompactFavoritesRow: View {
-    let favorites: [AppEntry]
+    let favorites: [FavoritesStore.Item]
     let showsOverflow: Bool
-    let onLaunch: (AppEntry) -> Void
+    let onLaunch: (Int) -> Void
     let onOverflow: () -> Void
     @Environment(\.metrics) private var metrics
 
     var body: some View {
         HStack(spacing: metrics.spacing.xs) {
-            // Identified by the app, so a reorder moves an icon with its app, not by position.
-            ForEach(Array(favorites.enumerated()), id: \.element.id) { index, app in
-                CompactFavoriteButton(help: help(for: app, at: index)) {
-                    onLaunch(app)
+            ForEach(Array(favorites.enumerated()), id: \.element.id) { index, favorite in
+                CompactFavoriteButton(help: help(for: favorite, at: index)) {
+                    onLaunch(index)
                 } content: {
-                    // The result rows' size, so collapsing and expanding share one cached bitmap.
-                    AppIconView(app: app, pointSize: metrics.size.resultRowIcon)
+                    icon(for: favorite)
                         .frame(width: metrics.size.rowIcon, height: metrics.size.rowIcon)
                 }
             }
@@ -36,9 +34,23 @@ struct CompactFavoritesRow: View {
         }
     }
 
-    private func help(for app: AppEntry, at index: Int) -> String {
-        guard let digit = FavoriteSlots.digit(at: index) else { return app.name }
-        return "\(app.name)  ⌘\(digit)"
+    @ViewBuilder
+    private func icon(for favorite: FavoritesStore.Item) -> some View {
+        switch favorite {
+        case .entry(let app):
+            AppIconView(app: app, pointSize: metrics.size.resultRowIcon)
+        case .file(let file):
+            SymbolImage(name: file.isDirectory ? "folder.fill" : "doc.fill", size: metrics.size.resultRowIcon)
+        }
+    }
+
+    private func help(for favorite: FavoritesStore.Item, at index: Int) -> String {
+        let name = switch favorite {
+        case .entry(let entry): entry.name
+        case .file(let file): file.name
+        }
+        guard let digit = FavoriteSlots.digit(at: index) else { return name }
+        return "\(name)  ⌘\(digit)"
     }
 }
 

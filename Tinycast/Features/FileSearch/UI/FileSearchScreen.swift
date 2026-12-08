@@ -127,9 +127,12 @@ struct FileSearchScreen: PaletteScreen {
 @MainActor
 enum FileSearchActionsMenu {
     static func content(
-        result: FileSearchResult, core: AppCore, target: PasteTarget?
+        result: FileSearchResult, core: AppCore, target: PasteTarget?,
+        favorites: FavoriteActions? = nil
     ) -> PopoverMenuContent {
         let coordinator = core.fileSearchCoordinator
+        let favoriteActions = favorites ?? FavoriteActions(
+            isFavorite: core.favorites.isFavorite(result), toggle: { core.favorites.toggle(result) })
         let quickLook =
             QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory)
             ? [
@@ -150,7 +153,8 @@ enum FileSearchActionsMenu {
             ] + quickLook + [
                 PopoverMenuItem(title: String(localized: "Share…"), systemImage: "square.and.arrow.up") {
                     coordinator.share(result)
-                },
+                }
+            ] + favoriteActions.items + [
                 PopoverMenuItem(
                     title: String(localized: "Copy File"), systemImage: "doc.on.clipboard",
                     startsSection: true,
@@ -179,6 +183,7 @@ enum FileSearchActionsMenu {
     static func perform(_ shortcut: PaletteShortcut, result: FileSearchResult, core: AppCore) -> Bool {
         let coordinator = core.fileSearchCoordinator
         switch shortcut {
+        case .toggleFavorite: core.favorites.toggle(result)
         case .quickLook where QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory):
             coordinator.toggleQuickLook(result)
         case .copyFile: coordinator.copyFile(result)

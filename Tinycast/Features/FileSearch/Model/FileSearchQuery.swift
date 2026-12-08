@@ -34,6 +34,22 @@ enum FileSearchQuery {
         return location(in: query) != nil && terms(in: query).isEmpty
     }
 
+    static func launcherResults(
+        _ query: String, favorites: [FileSearchResult], indexed: [FileSearchResult]
+    ) -> [FileSearchResult] {
+        guard let prepared = prepare(query) else { return [] }
+        guard !prepared.terms.isEmpty else { return Array(indexed.prefix(launcherLimit)) }
+        let favorites = favorites.filter { file in
+            var name = fold(file.name)
+            return name.withUTF8 { name in
+                prepared.terms.allSatisfy { find($0, in: name) != nil }
+            }
+        }
+        let favoriteIDs = Set(favorites.map(\.id))
+        let results = answersLauncher(query) ? indexed.filter { !favoriteIDs.contains($0.id) } : []
+        return Array((favorites + results).prefix(launcherLimit))
+    }
+
     /// No name holds a `/`, so a typed path searches its components through folders instead.
     static func terms(in query: String) -> [String] {
         guard query != "~" else { return [] }

@@ -50,6 +50,11 @@ final class FileSearchCoordinator {
         settings.mixedSearch && settings.fileSearchEnabled && settings.fileSearchShowInLauncher
     }
 
+    var favoriteFiles: [FileSearchResult] {
+        guard settings.fileSearchEnabled else { return [] }
+        return core.favorites.files(homeDirectory: FileManager.default.homeDirectoryForCurrentUser)
+    }
+
     /// Borrows the screen's session, so Search Files then opens on the request already answered.
     func searchFromLauncher(_ query: String) {
         guard showsFilesInLauncher, ShellCommandQuery(query) == nil,
@@ -62,9 +67,9 @@ final class FileSearchCoordinator {
 
     /// Checks the switch before reading the session, so with it off the launcher observes nothing.
     func launcherFiles(for query: String) -> [FileSearchResult] {
-        guard showsFilesInLauncher, ShellCommandQuery(query) == nil,
-            FileSearchQuery.answersLauncher(query) else { return [] }
-        return Array(session.results(matching: query).prefix(FileSearchQuery.launcherLimit))
+        guard settings.fileSearchEnabled, settings.mixedSearch, ShellCommandQuery(query) == nil else { return [] }
+        let results = showsFilesInLauncher ? session.results(matching: query) : []
+        return FileSearchQuery.launcherResults(query, favorites: favoriteFiles, indexed: results)
     }
 
     func applyLauncherFiles() {
