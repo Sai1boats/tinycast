@@ -316,6 +316,10 @@ struct RootPaletteView: View {
         }
     }
 
+    private var compactGlass: some View {
+        Color.clear.glassEffect(isCollapsed ? .regular : .identity, in: .capsule)
+    }
+
     var body: some View {
         // Resolve the screen once per render, so the flat index can't drift from the rows.
         let screen = screen
@@ -362,7 +366,8 @@ struct RootPaletteView: View {
                     else { Theme.Colors.panelScrim }
                 }
                 .background {
-                    Color.clear.glassEffect(isCollapsed ? .regular : .identity, in: .capsule)
+                    if Theme.glassCastsShadow { compactGlass.clipShape(Capsule()) }
+                    else { compactGlass }
                 }
                 // A square glass edge lets the outer clip cut a crisp corner.
                 .background {
