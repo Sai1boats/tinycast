@@ -85,6 +85,7 @@ final class AppCore {
     let chatPresets = ChatPresetStore()
     let chatGPTSubscription = ChatGPTSubscriptionManager()
     let installedAI = InstalledAIManager()
+    let planUsage = PlanUsageMonitor()
     @ObservationIgnored private var appliedLaunchRevisions: [InstalledAIKind: Int] = [:]
 
     /// Set when a layout editor should open with Settings; the pane consumes it.
@@ -271,6 +272,9 @@ final class AppCore {
         chats: aiChats, settings: settings, appIndex: appIndex,
         paletteCoordinator: paletteCoordinator, settingsCoordinator: settingsCoordinator,
         core: self)
+    @ObservationIgnored private(set) lazy var planUsageCoordinator = PlanUsageCoordinator(
+        monitor: planUsage, settings: settings, aiSettings: aiSettings, installedAI: installedAI,
+        subscription: chatGPTSubscription, core: self)
     @ObservationIgnored private(set) lazy var quickAICoordinator = QuickAICoordinator(
         chats: aiChats, settings: settings, palette: palette,
         paletteCoordinator: paletteCoordinator, core: self)
@@ -358,6 +362,7 @@ final class AppCore {
             installedAI.launchSettings = { [aiSettings] in aiSettings.launch(for: $0) }
             chatGPTSubscription.launchSettings = { [aiSettings] in aiSettings.launch(for: .codex) }
             aiChatCoordinator.applyEnabled()
+            planUsageCoordinator.applyEnabled()
             mcpCoordinator.applyEnabled()
             customQuickActions.onChange = { [weak self] _ in
                 self?.quickActionCoordinator.applyCustomQuickActionsPresence()
@@ -915,7 +920,13 @@ final class AppCore {
         track({ _ = $0.notesEnabled }, reproject: { $0.notesCoordinator.applyEnabled() })
         track({ _ = $0.pomodoroEnabled }, reproject: { $0.pomodoroCoordinator.applyEnabled() })
         track({ _ = $0.pomodoroConfiguration }, reproject: { $0.pomodoroCoordinator.applySettings() })
-        track({ _ = $0.aiEnabled }, reproject: { $0.aiChatCoordinator.applyEnabled() })
+        track({ _ = $0.aiEnabled }) {
+            $0.aiChatCoordinator.applyEnabled()
+            $0.planUsageCoordinator.applyEnabled()
+        }
+        track(
+            aiSettings, { _ = $0.usageMenuBarEnabled },
+            reproject: { $0.planUsageCoordinator.applyEnabled() })
         track(
             { _ = $0.dictationIdleRelease },
             reproject: {
