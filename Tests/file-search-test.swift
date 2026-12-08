@@ -39,6 +39,7 @@ struct FileSearchTests {
         scopes()
         resultModel()
         previewKind()
+        quickLookPolicy()
 
         print(failures == 0 ? "File search tests passed" : "\(failures) file search tests failed")
         exit(failures == 0 ? 0 : 1)
@@ -426,6 +427,25 @@ struct FileSearchTests {
             top.parentName.isEmpty && root.parentName.isEmpty,
             "a folder at the root has no parent name to prefix, so it never reads as //")
 
+    }
+
+    static func quickLookPolicy() {
+        let supported = [
+            "a.png", "a.svg", "a.pdf", "a.txt", "a.SWIFT", "a.json", "a.xml", "a.plist", "a.csv",
+            "a.html", "a.rtf", "a.docx", "a.xlsx", "a.pptx", "a.ttf", "a.ics", "a.eml", "a.usdz",
+            "a.stl", "a.mp4", "a.mov", "a.mp3", "a.flac"
+        ]
+        let unsupported = [
+            "a.ts", "a.mts", "a.yml", "a.css", "a.zip", "a.rss", "a.xib", "a.mobileconfig",
+            "a.vcf", "a.mid", "a.unknownextension", "Makefile", ".gitignore"
+        ]
+        for name in supported {
+            expect(FileSearchQuickLookPolicy.supports(result(name)), "Quick Look previews \(name)")
+        }
+        for name in unsupported {
+            expect(!FileSearchQuickLookPolicy.supports(result(name)), "Quick Look skips \(name)")
+        }
+        expect(!FileSearchQuickLookPolicy.supports(result("a.pdf", folder: true)), "Quick Look skips folders")
     }
 
     static func previewKind() {
