@@ -251,6 +251,7 @@ final class ClipboardManager {
 
 @MainActor
 final class PaletteWindowController {
+    let quickLook = PaletteQuickLookController()
     var previousApp: NSRunningApplication? { nil }
     func pasteKeepingWindowOpen(_ item: ClipboardItem, store: ClipboardStore) -> Bool { true }
 }

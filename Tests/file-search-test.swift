@@ -440,12 +440,12 @@ struct FileSearchTests {
             "a.vcf", "a.mid", "a.unknownextension", "Makefile", ".gitignore"
         ]
         for name in supported {
-            expect(FileSearchQuickLookPolicy.supports(result(name)), "Quick Look previews \(name)")
+            expect(QuickLookPolicy.supports(result(name).url), "Quick Look previews \(name)")
         }
         for name in unsupported {
-            expect(!FileSearchQuickLookPolicy.supports(result(name)), "Quick Look skips \(name)")
+            expect(!QuickLookPolicy.supports(result(name).url), "Quick Look skips \(name)")
         }
-        expect(!FileSearchQuickLookPolicy.supports(result("a.pdf", folder: true)), "Quick Look skips folders")
+        expect(!QuickLookPolicy.supports(result("a.pdf").url, isDirectory: true), "Quick Look skips folders")
     }
 
     static func previewKind() {

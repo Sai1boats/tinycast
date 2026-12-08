@@ -76,6 +76,7 @@ Shortcuts follow key positions, so they work the same on any keyboard layout or 
 | <kbd>⌘</kbd><kbd>.</kbd>                            | Pin / Unpin Entry          |
 | <kbd>⌘</kbd><kbd>E</kbd>                            | Edit Entry                 |
 | <kbd>⌘</kbd><kbd>F</kbd>                            | Show in Finder             |
+| <kbd>⌘</kbd><kbd>Y</kbd>                            | Quick Look                 |
 | <kbd>⌘</kbd><kbd>1</kbd> … <kbd>⌘</kbd><kbd>0</kbd> | Paste pinned entry 1 to 10 |
 | <kbd>⌃</kbd><kbd>X</kbd>                            | Delete Entry               |
 | <kbd>⌃</kbd><kbd>⇧</kbd><kbd>X</kbd>                | Delete All Entries         |
@@ -104,17 +105,31 @@ When **Default action** is set to Copy to Clipboard, <kbd>return</kbd> and
 
 ## File search
 
-| Key                                  | Does                    |
-| ------------------------------------ | ----------------------- |
-| <kbd>return</kbd>                    | Open File / Open Folder |
-| <kbd>⌘</kbd><kbd>return</kbd>        | Show in Finder          |
-| <kbd>⌘</kbd><kbd>Y</kbd>             | Quick Look              |
-| <kbd>⌘</kbd><kbd>P</kbd>             | Filter by type          |
-| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> | Copy File               |
-| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> | Paste File to …         |
-| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> | Copy Name               |
-| <kbd>⌃</kbd><kbd>⌘</kbd><kbd>C</kbd> | Copy Path               |
-| <kbd>⌃</kbd><kbd>X</kbd>             | Move to Trash           |
+| Key                                  | Does                                     |
+| ------------------------------------ | ---------------------------------------- |
+| <kbd>return</kbd>                    | Open File / Open Folder                  |
+| <kbd>⌘</kbd><kbd>return</kbd>        | Show in Finder                           |
+| <kbd>⌘</kbd><kbd>Y</kbd>             | Quick Look                               |
+| <kbd>⌘</kbd><kbd>P</kbd>             | Filter by type                           |
+| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> | Copy File                                |
+| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> | Paste File to …                          |
+| <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> | Copy Name                                |
+| <kbd>⌃</kbd><kbd>⌘</kbd><kbd>C</kbd> | Copy Path                                |
+| <kbd>⌃</kbd><kbd>X</kbd>             | Move to Trash                            |
+
+## Switch Windows
+
+| Key                                  | Does             |
+| ------------------------------------ | ---------------- |
+| <kbd>return</kbd>                    | Switch to Window |
+| <kbd>⌃</kbd><kbd>⇧</kbd><kbd>M</kbd> | Minimize Window  |
+| <kbd>⌃</kbd><kbd>⇧</kbd><kbd>H</kbd> | Hide Application |
+| <kbd>⌃</kbd><kbd>⇧</kbd><kbd>Q</kbd> | Quit Application |
+
+Repeated presses of your recorded Switch Windows shortcut move through the list; Switch Windows
+Backwards moves in reverse. After repeating with the modifiers held, release them to switch.
+[Search Menu Bar Items](/docs/features/navigation#search-menu-bar-items) uses <kbd>return</kbd> to
+activate the selected item.
 
 ## Quicklinks
 

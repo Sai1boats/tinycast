@@ -30,6 +30,7 @@ The footer shows where a paste will go, like "Paste to Notes".
 | Pin / Unpin Entry          | <kbd>⌘</kbd><kbd>.</kbd>                            |
 | Edit Entry                 | <kbd>⌘</kbd><kbd>E</kbd>                            |
 | Show in Finder             | <kbd>⌘</kbd><kbd>F</kbd>                            |
+| Quick Look                 | <kbd>⌘</kbd><kbd>Y</kbd>                            |
 | Paste a pinned entry       | <kbd>⌘</kbd><kbd>1</kbd> … <kbd>⌘</kbd><kbd>0</kbd> |
 | Delete Entry               | <kbd>⌃</kbd><kbd>X</kbd>                            |
 | Delete All Entries         | <kbd>⌃</kbd><kbd>⇧</kbd><kbd>X</kbd>                |
@@ -42,6 +43,9 @@ always pastes.
 **Edit Entry** opens a text entry for editing. <kbd>⌘</kbd><kbd>return</kbd> saves the change to
 the same entry and puts it on the clipboard. <kbd>return</kbd> starts a new line, and <kbd>esc</kbd>
 cancels.
+
+**Quick Look** opens a copied image, or a file macOS can preview, in the macOS Quick Look window. The
+palette stays open behind it.
 
 Pasting needs the [Accessibility permission](/docs/permissions).
 

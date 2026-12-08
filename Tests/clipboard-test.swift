@@ -41,12 +41,28 @@ struct ClipboardTests {
         defaultActionChords()
         plainTextSkipsTheFile()
         offersTextExtraction()
+        offersQuickLook()
 
         print("\(passes)/\(passes + failures) passed")
         if failures > 0 { exit(1) }
     }
 
     // MARK: - Cases
+
+    static func offersQuickLook() {
+        let cases = [
+            (ClipboardItem(imagePath: "/tmp/shot.png", sourceBundleID: nil), true),
+            (ClipboardItem(filePath: "/Users/me/report.pdf", sourceBundleID: nil), true),
+            (ClipboardItem(filePath: "/Users/me/clip.mov", sourceBundleID: nil), true),
+            (ClipboardItem(filePath: "/Users/me/archive.zip", sourceBundleID: nil), false),
+            (ClipboardItem(filePath: "/Users/me/Documents", sourceBundleID: nil), false),
+            (ClipboardItem(text: "/Users/me/report.pdf", sourceBundleID: nil), false)
+        ]
+        for (item, expected) in cases {
+            expect(item.offersQuickLook == expected, "Quick Look eligibility for \(item.kind)")
+        }
+    }
+
 
     static func retiredImageCapturesStayRetired() async throws {
         let directory = FileManager.default.temporaryDirectory

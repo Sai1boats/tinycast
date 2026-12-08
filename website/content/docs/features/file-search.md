@@ -43,19 +43,23 @@ off by the result limit. It resets each time you open the palette.
 
 ## Actions
 
-| Action                  | Shortcut                             |
-| ----------------------- | ------------------------------------ |
-| Open File / Open Folder | <kbd>return</kbd>                    |
-| Show in Finder          | <kbd>⌘</kbd><kbd>return</kbd>        |
-| Quick Look              | <kbd>⌘</kbd><kbd>Y</kbd>             |
-| Copy File               | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> |
-| Paste File to …         | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> |
-| Copy Name               | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> |
-| Copy Path               | <kbd>⌃</kbd><kbd>⌘</kbd><kbd>C</kbd> |
-| Move to Trash           | <kbd>⌃</kbd><kbd>X</kbd>             |
+| Action                                   | Shortcut                             |
+| ---------------------------------------- | ------------------------------------ |
+| Open File / Open Folder                  | <kbd>return</kbd>                    |
+| Show in Finder                           | <kbd>⌘</kbd><kbd>return</kbd>        |
+| Quick Look                               | <kbd>⌘</kbd><kbd>Y</kbd>             |
+| Share…                                   |                                      |
+| Copy File                                | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> |
+| Paste File to …                          | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> |
+| Copy Name                                | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd> |
+| Copy Path                                | <kbd>⌃</kbd><kbd>⌘</kbd><kbd>C</kbd> |
+| Move to Trash                            | <kbd>⌃</kbd><kbd>X</kbd>             |
 
-- **Quick Look** opens a large preview inside the palette and plays media right away.
-  <kbd>esc</kbd> or **Close** dismisses it.
+- **Quick Look** opens the file in the macOS Quick Look window. It's there only for files macOS can
+  preview, so not for folders or ZIP files. <kbd>esc</kbd>, <kbd>space</kbd> or
+  <kbd>⌘</kbd><kbd>Y</kbd> closes it, and the palette stays open behind it.
+- **Share…** opens the macOS share menu for AirDrop, Mail, Messages and more. The palette stays
+  open beside it.
 - **Copy File** copies the file itself to the clipboard, so you can paste it into Finder or Mail.
 - **Paste File to …** pastes the file into the app you opened the palette over.
 - **Copy Name** and **Copy Path** keep the palette open, so you can copy several in a row.
