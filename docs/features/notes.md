@@ -26,8 +26,9 @@ filters by pin, pending task or tag. The editor renders Markdown and local image
   user chooses Keep Draft or Load Disk Version.
 - **The sidebar indexes metadata.** Listings extract previews, tags and counts. Autosave reuses
   summaries for unchanged neighbours. A nonempty query still searches file bodies off-main.
-- **Off means no entry point or Notes work.** The feature is off by default; its shortcuts no-op, its
-  commands are absent, and enabling alone does not enumerate or create the Notes directory.
+- **The editor is opt-in.** Its switch controls launcher commands and shortcuts. Enabling the editor
+  alone leaves the Notes directory unopened. Separately authorizing Remote Sync can synchronize the
+  selected Notes folder while the editor is closed.
 - **The collection may be empty.** Deleting the last note is allowed and creates no replacement; the
   window shows its empty state and Create Note still works from there.
 - **Editing preserves the window frame.** The document scrolls inside the saved window. Expanding
@@ -83,8 +84,8 @@ performs filesystem effects; `NotesStore` drives its blocking work from detached
 
 ## Ownership and enablement
 
-`AppCore` owns `NotesStore` and lazily constructs `NotesCoordinator`. `NotesView` receives only the
-coordinator through `@Environment`; it never receives `AppCore` or mutates the store.
+`AppCore` owns `NotesStore` and lazily constructs `NotesCoordinator`. `NotesView` receives its
+coordinator through `@Environment`. Its header reads the sync indicator through that coordinator.
 
 Settings > Notes owns `AppSettings.notesEnabled`, which is false when absent. The pane lists **Show
 Notes**, **Create Note**, and **Search Notes** from `CommandCatalog`, so it can still render them while
@@ -106,8 +107,8 @@ rename its file. Click a rendered hashtag to filter the sidebar.
 The initial split frame is 960 × 660 pt with a 260 pt sidebar, and the compact frame is 680 × 660 pt.
 The minimum sizes are 760 × 520 pt and 480 × 440 pt. ⌘\ toggles the sidebar. Double-click the
 free title band to place the panel at the top right of its display. The title-bar pin changes the
-window level, while ⌥⌘P pins the current note in the collection. Sidebar visibility, window level,
-pinned filenames, stats mode and toolbar expansion are local UserDefaults state.
+window level, while ⌥⌘P pins the current note in the collection. Sidebar visibility, window level, stats mode and toolbar expansion are local UserDefaults state.
+The Mac also stores pinned filenames here. With Notes sync enabled, changes to those pins reach the other devices.
 
 ⌥⌘O opens the H1–H3 outline. Choosing a heading scrolls to its UTF-16 source range and flashes it.
 The actions menu offers Markdown and plain-text copy, image import, Finder, cleanup and Trash.
@@ -283,3 +284,11 @@ pasting a URL, and the formatting reports and `format(_:)` the formatting bar us
 moves on a 100,000-character note with 20 image references. See `docs/testing.md` for the command and
 the Notes manual sweep in `docs/testing.md` covers commands, shortcuts, switcher, focus restoration,
 Finder, Trash recovery, and accessibility.
+
+
+## Cross-device sync
+
+The cloud button in the editor header requests a sync pass. Remote edits use the same revision checks
+and conflict bar as a change on disk. A simultaneous saved edit produces a conflict copy alongside the
+original. Sync downloads the images referenced by incoming notes. Pairing, image formats and deletion
+handling are described in [Remote Sync](remote-sync.md).

@@ -36,7 +36,11 @@ final class TranslationPanelController: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    func focus() { panel?.makeKeyAndOrderFront(nil) }
+    func focus() {
+        guard let panel else { return }
+        panel.makeKeyAndOrderFront(nil)
+        if let editor = panel.initialFirstResponder { panel.makeFirstResponder(editor) }
+    }
 
     /// Long text gets most of the screen; collapsing returns to wherever the reader left it.
     func setExpanded(_ expanded: Bool) -> Bool {
@@ -65,9 +69,7 @@ final class TranslationPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        guard let coordinator, !coordinator.isPinned, !coordinator.showsSettings,
-            !coordinator.isLoading, !coordinator.isReadingSelection
-        else { return }
+        guard let coordinator, !coordinator.isPinned, !coordinator.isReadingSelection else { return }
         coordinator.close()
     }
 

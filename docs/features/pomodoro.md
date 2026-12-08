@@ -57,9 +57,9 @@ action group.
   keeps the widget in view. Both follow the feature switch.
 - **Free Focus and optional Local Todos binding.** `PomodoroState.activeTaskID` is optional; the
   timer runs freely with no task bound (or when unbound via `unbindTask()` without interrupting the
-  countdown). Binding a task from Local Todos (`focusTask(id:title:)`) updates the active task and
-  reports focus completions through `onFocusCompleted` so `AppCore` credits the task's completed
-  pomodoro count and focused minutes.
+  countdown). Binding a task from Local Todos (`focusTask(id:title:)`) updates the active task.
+  For a local session, `onFocusCompleted` lets `AppCore` credit the task's count and focused minutes.
+  When the sync server acknowledges a shared deadline, it credits the task and the Mac pulls the board.
 
 ## Window behaviour
 

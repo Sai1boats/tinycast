@@ -205,17 +205,21 @@ run developer-tools-ui-test Tinycast/Features/Utilities/Model/*.swift \
                            Tinycast/DesignSystem/GlassEffectView.swift \
                            Tinycast/DesignSystem/Scrolling/OverflowFade.swift \
                            Tinycast/DesignSystem/Interaction/Motion.swift
-run local-todos-test       Tinycast/Features/Todos/Model/*.swift \
-                           Tinycast/Features/Todos/Service/*.swift \
-                           Tinycast/Features/Todos/UI/*.swift \
-                           Tinycast/Features/Utilities/UI/UtilityCloseButtonStyle.swift \
-                           Tinycast/Features/Utilities/UI/UtilityWindowChrome.swift \
-                           Tinycast/Windows/AppWindowController.swift \
-                           Tinycast/Windows/WindowChrome.swift \
-                           Tinycast/Platform/ActivationPolicy.swift \
-                           Tinycast/Platform/Appearance.swift \
-                           Tinycast/DesignSystem/Theme.swift \
-                           Tinycast/DesignSystem/Interaction/Motion.swift
+todo_sources=(
+    Tinycast/Features/RemoteSync/UI/RemoteSyncIndicator.swift
+    Tinycast/Features/Todos/Model/*.swift
+    Tinycast/Features/Todos/Service/*.swift
+    Tinycast/Features/Todos/UI/*.swift
+    Tinycast/Features/Utilities/UI/UtilityCloseButtonStyle.swift
+    Tinycast/Features/Utilities/UI/UtilityWindowChrome.swift
+    Tinycast/Windows/AppWindowController.swift
+    Tinycast/Windows/WindowChrome.swift
+    Tinycast/Platform/ActivationPolicy.swift
+    Tinycast/Platform/Appearance.swift
+    Tinycast/DesignSystem/Theme.swift
+    Tinycast/DesignSystem/Interaction/Motion.swift
+)
+run local-todos-test "${todo_sources[@]}"
 run qr-code-ui-test        Tinycast/Features/QRCode/Model/*.swift \
                            Tinycast/Features/QRCode/Service/*.swift \
                            Tinycast/Features/QRCode/UI/QRCodeCoordinator.swift \
@@ -626,6 +630,11 @@ run slow snippets-test     Tinycast/Platform/NotificationToken.swift \
                            Tinycast/Features/Snippets/Service/*.swift \
                            Tinycast/Features/Snippets/UI/SnippetEditorSession.swift \
                            Tinycast/Features/TextInjection/Service/*.swift
+run remote-sync-test       Tinycast/Features/RemoteSync/Model/*.swift \
+                           Tinycast/Features/RemoteSync/Service/*.swift "${todo_sources[@]}" \
+                           Tinycast/Features/Pomodoro/Model/*.swift Tinycast/Features/Pomodoro/Service/PomodoroStore.swift \
+                           Tinycast/Platform/Signposts.swift $L/SearchRelevance.swift \
+                           Tinycast/Features/Notes/Model/*.swift Tinycast/Features/Notes/Service/*.swift
 run notes-test             Tinycast/Platform/Signposts.swift \
                            $L/SearchRelevance.swift \
                            Tinycast/Features/Notes/Model/*.swift \
@@ -924,7 +933,16 @@ run mcp-test               Tinycast/Features/Settings/AppSettingsKey.swift \
 run -O text-diff-test      Tinycast/Features/QuickActions/Model/TextDiffEngine.swift
 run index text-diff-performance Tinycast/Features/QuickActions/Model/TextDiffEngine.swift
 run translation-session-test Tinycast/Features/Translation/Model/*.swift \
-                           Tinycast/Features/Translation/UI/TranslationCoordinator.swift
+                           Tinycast/Features/Translation/Service/TranslationLanguageDetector.swift \
+                           Tinycast/Features/Translation/Settings/TranslationSettingsStore.swift \
+                           Tinycast/Features/Translation/UI/TranslationCoordinator.swift \
+                           Tinycast/Features/Settings/AppSettingsKey.swift \
+                           Tinycast/Features/AI/Model/AIConnection.swift \
+                           Tinycast/Features/AI/Model/AppleIntelligence.swift \
+                           Tinycast/Features/AI/Model/AIRequest.swift \
+                           Tinycast/Features/AI/Model/AITool.swift \
+                           Tinycast/Features/AI/Model/JSONValue.swift \
+                           Tinycast/Features/AI/Service/AIProvider.swift
 run translation-test      Tinycast/Features/Translation/Model/*.swift \
                            Tinycast/Features/Translation/Service/BaiduTranslationService.swift \
                            Tinycast/Features/Translation/Service/TranslationLanguageDetector.swift \

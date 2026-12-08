@@ -17,7 +17,6 @@ enum CommandID: String, CaseIterable, Sendable {
     case jwtViewer = "command:jwt-viewer"
     case textDiff = "command:text-diff"
     case quickTranslate = "command:quick-translate"
-    case translateSelection = "command:translate-selection"
     case summarize = "command:summarize"
     case qrCode = "command:qr-code"
     case calculatorHistory = "command:calculator-history"
@@ -86,7 +85,6 @@ enum CommandID: String, CaseIterable, Sendable {
         case .jwtViewer: return "JWT Viewer"
         case .textDiff: return "Text Diff"
         case .quickTranslate: return "Quick Translate"
-        case .translateSelection: return "Translate Selected Text"
         case .summarize: return BuiltInQuickAction.summarize.titleResource
         case .qrCode: return "Generate QR Code"
         case .calculatorHistory: return "Calculator History"
@@ -152,7 +150,7 @@ enum CommandID: String, CaseIterable, Sendable {
         case .hashGenerator: return "number.square"
         case .jwtViewer: return "key.horizontal"
         case .textDiff: return "doc.text.magnifyingglass"
-        case .quickTranslate, .translateSelection: return "translate"
+        case .quickTranslate: return "translate"
         case .summarize: return BuiltInQuickAction.summarize.symbol
         case .qrCode: return "qrcode"
         case .calculatorHistory: return "plus.forwardslash.minus"

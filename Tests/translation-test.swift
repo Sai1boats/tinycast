@@ -48,6 +48,7 @@ struct TranslationTests {
         precondition(joined.text == "甲\n\n\n乙\n你好\n世界" && joined.original == "a\n\n  \nb\nhello\nworld")
         testChunks()
         testFallbackPolicy()
+        testPrompts()
         testLanguages()
         for invalid in ["{}", "null", #"{"error_code":"54001"}"#,
             #"{"from":"en","to":"zh","trans_result":[]}"#,
@@ -59,6 +60,7 @@ struct TranslationTests {
         }
         precondition(TranslationLanguage.automaticTarget(detectedSource: "zh") == "en")
         precondition(TranslationLanguage.automaticTarget(detectedSource: "cht") == "en")
+        precondition(TranslationLanguage.automaticTarget(detectedSource: "yue") == "en")
         precondition(TranslationLanguage.automaticTarget(detectedSource: "jp") == "zh")
         var history = TranslationHistory()
         precondition(history.move(older: true) == nil)
@@ -104,6 +106,21 @@ struct TranslationTests {
     }
 
     static func testFallbackPolicy() {
+        precondition(TranslationEngine.resolve(override: nil, defaultEngine: .ai) == .ai)
+        precondition(TranslationEngine.resolve(override: .baidu, defaultEngine: .apple) == .baidu)
+        let unavailable = BaiduTranslation.Failure.unavailable
+        precondition(TranslationEngine.ai.fallback(
+            after: unavailable, aiFallbackEnabled: true, hasBaiduCredentials: true) == .baidu)
+        precondition(TranslationEngine.ai.fallback(
+            after: unavailable, aiFallbackEnabled: true, hasBaiduCredentials: false) == .apple)
+        precondition(TranslationEngine.ai.fallback(
+            after: unavailable, aiFallbackEnabled: false, hasBaiduCredentials: true) == nil)
+        precondition(TranslationEngine.baidu.fallback(
+            after: unavailable, aiFallbackEnabled: false, hasBaiduCredentials: true) == .apple)
+        precondition(TranslationEngine.apple.fallback(
+            after: unavailable, aiFallbackEnabled: true, hasBaiduCredentials: true) == nil)
+        precondition(TranslationEngine.ai.fallback(
+            after: CancellationError(), aiFallbackEnabled: true, hasBaiduCredentials: true) == nil)
         for failure: BaiduTranslation.Failure in [.credentials, .authentication, .rateLimit, .balance, .unavailable,
             .malformed, .tooLong] {
             precondition(BaiduTranslation.allowsFallback(after: failure), "\(failure) falls back")
@@ -114,6 +131,43 @@ struct TranslationTests {
         precondition(!BaiduTranslation.allowsFallback(after: URLError(.cancelled)))
         precondition(BaiduTranslation.allowsFallback(after: URLError(.notConnectedToInternet)))
         precondition(BaiduTranslation.allowsFallback(after: URLError(.timedOut)))
+    }
+
+    static func testPrompts() {
+        let expectedSystem = """
+        You are a professional Japanese native translator. Translate each source item accurately and fluently into Japanese.
+
+        ## Translation Requirements
+        - Treat each source item as a complete translation unit, including a single word, short phrase, heading, \
+        label, or site name. Do not ask for more context, a full article, or additional text.
+        - Return only the translated content for each item, following the required response format. Do not add \
+        explanations, apologies, greetings, or commentary. If an item should remain untranslated, return it unchanged.
+        - Preserve its meaning, tone, paragraph structure, and meaningful formatting.
+        - Keep code, placeholders, and content that must not be translated unchanged.
+        - Use supplied document context and terminology consistently.
+        """
+        precondition(TranslationPrompt.render(
+            TranslationPrompt.defaultSystem, target: "jp", text: "Hello") == expectedSystem)
+        precondition(TranslationPrompt.render(
+            TranslationPrompt.defaultUser, target: "zh", text: "Hello \n{{to}}\n") ==
+            "Translate to Simplified Chinese:\n\nHello \n{{to}}\n")
+        precondition(TranslationPrompt.render(
+            "{{title_prompt}}{{summary_prompt}}{{terms_prompt}}\n\n{{imt_style_guide}}",
+            target: "en", text: "", title: "Title\n", summary: "Summary\n", terms: "Terms", styleGuide: "Style") ==
+            "Title\nSummary\nTerms\n\nStyle")
+        precondition(TranslationPrompt.render("{{to}}", target: "auto", text: "") == nil)
+        precondition(TranslationPrompt.render(
+            "Start\n\n  {{imt_style_guide}}", target: "en", text: "") == "Start")
+        precondition(TranslationPrompt.render(
+            "{{text}}\n\n{{terms_prompt}}", target: "en", text: "End\n") == "End\n")
+        precondition(TranslationPrompt.render(
+            "{{terms_prompt}}Hello\n", target: "en", text: "") == "Hello\n")
+        precondition(TranslationPrompt.render("{{unknown}}", target: "en", text: "") == "{{unknown}}")
+        let original = "First\n\nSecond"
+        let translated = "一\n\n二"
+        let result = TranslationResult.ai(
+            original: original, text: translated, source: "en", target: "zh", modelLabel: nil, align: true)
+        precondition(result.text == translated && result.paragraphs.map(\.source) == ["First", "", "Second"])
     }
 
     static func testLanguages() {

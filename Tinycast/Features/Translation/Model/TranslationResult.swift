@@ -1,8 +1,6 @@
 import Foundation
 
 struct TranslationResult: Equatable, Sendable {
-    enum Provider: String, Sendable { case baidu, apple }
-
     /// One source line and its translation; a blank line stays a blank paragraph on both sides.
     struct Paragraph: Equatable, Sendable {
         let source: String
@@ -13,9 +11,26 @@ struct TranslationResult: Equatable, Sendable {
     let paragraphs: [Paragraph]
     let source: String
     let target: String
-    let provider: Provider
+    let provider: TranslationEngine
+    var modelLabel: String?
 
     var text: String { paragraphs.map(\.text).joined(separator: "\n") }
+
+    static func ai(
+        original: String, text: String, source: String, target: String, modelLabel: String?, align: Bool = false
+    ) -> Self {
+        var paragraphs = [Paragraph(source: original, text: text)]
+        if align {
+            let lines = original.components(separatedBy: "\n")
+            let translated = text.components(separatedBy: "\n")
+            if lines.count == translated.count {
+                paragraphs = zip(lines, translated).map { Paragraph(source: $0, text: $1) }
+            }
+        }
+        return Self(
+            original: original, paragraphs: paragraphs, source: source, target: target,
+            provider: .ai, modelLabel: modelLabel)
+    }
 
     /// Pairs translated lines with the non-blank source lines they answer, keeping blank lines.
     static func paragraphs(original: String, translations: [(source: String, text: String)]) -> [Paragraph] {

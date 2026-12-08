@@ -86,6 +86,7 @@ struct TranslationTextEditor: NSViewRepresentable {
         }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            window?.initialFirstResponder = self
             window?.makeFirstResponder(self)
         }
     }

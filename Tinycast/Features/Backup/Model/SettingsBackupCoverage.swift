@@ -35,6 +35,11 @@ enum SettingsBackupCoverage {
         "fileSearchIgnorePatterns": .fileSearchIgnorePatterns,
         "fileSearchRemovedDefaultPatterns": .fileSearchRemovedDefaultPatterns,
         "fileSearchShowInLauncher": .fileSearchShowInLauncher,
+        "remoteSyncServerURL": .remoteSyncServerURL,
+        "remoteSyncDeviceName": .remoteSyncDeviceName,
+        "remoteSyncPinnedCertSHA256": .remoteSyncPinnedCertSHA256,
+        "remoteSyncNotes": .remoteSyncNotes,
+        "remoteSyncTodos": .remoteSyncTodos,
         "notesEnabled": .notesEnabled,
         "notesRendersMarkdown": .notesRendersMarkdown,
         "notesShowsFormattingBar": .notesShowsFormattingBar,
@@ -102,6 +107,8 @@ enum SettingsBackupCoverage {
             "Dictation memory use stays a device-local preference.",
         AppSettingsKey.clipboardTextSearchEnabled.rawValue:
             "Background OCR is an opt-in processing choice on this Mac; a backup must not enable it.",
+        AppSettingsKey.remoteSyncEnabled.rawValue:
+            "Only the person using this Mac can authorize sharing its notes and tasks with a server.",
         AppSettingsKey.snippetsEnabled.rawValue:
             "Doubles as keyword-expansion consent; an import must not enable keystroke listening.",
         AppSettingsKey.shellCommandDestination.rawValue:
@@ -192,6 +199,16 @@ enum SettingsBackupCoverage {
             "Custom model instructions change transformed results and must not move unseen.",
         AppSettingsKey.quickActionLanguage.rawValue:
             "Follows the language the person at this Mac reads, not the one who wrote the backup.",
+        AppSettingsKey.translationDefaultEngine.rawValue:
+            "The translation engine decides where selected text is sent.",
+        AppSettingsKey.translationModel.rawValue:
+            "Names a model on this Mac's own AI routes.",
+        AppSettingsKey.translationFallbackToTraditional.rawValue:
+            "Fallback may send selected text to a Baidu account configured on this Mac.",
+        AppSettingsKey.translationSystemPrompt.rawValue:
+            "Custom translation instructions stay local.",
+        AppSettingsKey.translationUserPrompt.rawValue:
+            "Custom translation instructions stay local.",
         AppSettingsKey.snippetsFolder.rawValue:
             "Names a folder on this Mac; the one a backup lands on may not have it.",
         AppSettingsKey.notesFolder.rawValue:

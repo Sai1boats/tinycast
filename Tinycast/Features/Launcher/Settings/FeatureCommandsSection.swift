@@ -6,6 +6,7 @@ struct FeatureCommandsSection: View {
     /// Commands the pane draws elsewhere; excluded here rather than listed there, so a command
     /// added to `ownedCommands` later still shows up without a second edit.
     var excluding: Set<CommandID> = []
+    var footer: LocalizedStringResource?
 
     var body: some View {
         Section {
@@ -16,6 +17,8 @@ struct FeatureCommandsSection: View {
             }
         } header: {
             SettingsSectionHeader(anchor)
+        } footer: {
+            if let footer { Text(footer) }
         }
     }
 }

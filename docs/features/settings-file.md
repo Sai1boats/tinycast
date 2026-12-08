@@ -14,7 +14,7 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 - **Off by default, and only the pane turns it on.** `settingsFileEnabled` has no key in the file and is
   excluded from backups: a file or an import must never switch on something that reads a file.
 - **A capability grant never has a key.** Snippets, Extensions, Calendar access, Auto Join, Camera
-  Preview, Quick Actions, MCP and clipboard text recognition are switched on only in the app, which
+  Preview, Quick Actions, Remote Sync, MCP and clipboard text recognition are switched on only in the app, which
   asks first. `settings-file-test` checks those paths stay absent.
 - **`SettingsFileSchema`'s switch is exhaustive.** A new `SettingsFileKey` case fails to build until it
   is bound to a property.
@@ -134,6 +134,13 @@ Where a number has a special case, the case is a word:
 | `windowManagement.gap` | 0 to 64 |
 | `snippets.folder`, `notes.folder` | an absolute or `~/` path, or `null` for Application Support |
 
+Quick Translate uses `translation.defaultEngine` (`ai`, `baidu` or `apple`),
+`translation.fallbackToTraditional`, `translation.systemPrompt` and `translation.userPrompt`.
+`translation.model` is `null` to follow AI's default or a model route object, for example
+`{"codex": {"model": "gpt-5", "effort": "high"}}`. It references a route configured in the app.
+`translation.commands` carries the `quick-translate` launcher preference record. Baidu credentials
+stay in Keychain.
+
 On first launch, `general.language` is set to the primary system language if supported, otherwise
 `"en"`. That explicit choice is saved; later system-language changes do not change it.
 
@@ -196,3 +203,12 @@ in `commands.builtIn` — by their ID after `command:`. App Launcher and Dictati
 4. Run its side effect from a `track` sink in `AppCore`.
 
 A consent flag, content or machine state gets no key.
+
+
+## Remote Sync preferences
+
+The `remoteSync` section carries `serverURL`, `deviceName`, `pinnedCertSHA256`, `syncNotes` and
+`syncTodos`. The settings backup carries these same five preferences. Turning on network sync
+requires the local **Enable Remote Sync** switch. The token lives in this channel’s Keychain and
+is bound to the configured origin and pin. Pairing and transport details are in
+[Remote Sync](remote-sync.md).

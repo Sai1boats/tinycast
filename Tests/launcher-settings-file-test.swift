@@ -18,9 +18,26 @@ struct LauncherSettingsFileTest {
         testWaitingRecords()
         testDeletedWaitingRecord()
         testMovedShortcut()
+        testTranslationCommand()
 
         print(failures == 0 ? "\nALL PASSED" : "\n\(failures) FAILED")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private static func testTranslationCommand() {
+        let fixture = Fixture()
+        let binding = fixture.file.commandsBinding(for: .translationCommands, owner: .translation)
+        let action = HotKeyAction.command(.quickTranslate)
+        check("Quick Translate belongs to Translation", CommandID.quickTranslate.owner == .translation)
+        check(
+            "Translation imports the Quick Translate shortcut",
+            binding.write(.object(["quick-translate": .object(["shortcut": chordText.settingsJSON])])).isEmpty)
+        check("the Quick Translate shortcut commits", fixture.shortcuts.commit().isEmpty)
+        check("the shortcut invokes the unified command", fixture.hotKeys.binding(for: action) == chord)
+        let retired = fixture.file.commandsBinding(for: .builtInCommands, owner: nil)
+        let issues = retired.write(.object(["translate-selection": .object(["shortcut": chordText.settingsJSON])]))
+        check("retired commands are reported and skipped", issues.count == 1 && fixture.shortcuts.commit().isEmpty)
+        check("retired commands cannot claim the shortcut", fixture.hotKeys.binding(for: action) == chord)
     }
 
     private static func testInvalidRecords() {

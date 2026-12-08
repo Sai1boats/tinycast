@@ -13,11 +13,14 @@ final class PomodoroStore {
     @ObservationIgnored var onPhaseCompleted: ((PomodoroPhase) -> Void)?
     /// Reports a focus phase completion with the bound task ID (if any) and focus minutes.
     @ObservationIgnored var onFocusCompleted: ((UUID?, Int) -> Void)?
+    @ObservationIgnored var onSessionChanged: (() -> Void)?
+    @ObservationIgnored var serverSettlesDeadline: ((Date) -> Bool)?
     @ObservationIgnored private let fileURL: URL
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private var isEnabled: Bool
     @ObservationIgnored private var tickTask: Task<Void, Never>?
+    @ObservationIgnored private var settledOnServer = false
     @ObservationIgnored private var lastTickAt: Date?
     @ObservationIgnored private var focusAccumulator = PomodoroStats.FocusAccumulator()
     @ObservationIgnored private var unpersistedFocusSeconds = 0
@@ -99,6 +102,7 @@ final class PomodoroStore {
 
     func setTaskName(_ taskName: String) {
         state = PomodoroEngine.setTaskName(state, taskName: taskName).state
+        onSessionChanged?()
         taskNameWrite?.cancel()
         taskNameWrite = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
@@ -110,6 +114,7 @@ final class PomodoroStore {
 
     func bindTask(id: UUID?, title: String) {
         state = PomodoroEngine.setTask(state, id: id, name: title).state
+        onSessionChanged?()
         persistNow()
     }
 
@@ -137,6 +142,7 @@ final class PomodoroStore {
         let completed = isEnabled ? settleIfDue(now: now) : nil
         self.configuration = normalized
         state = PomodoroEngine.reanchor(state, from: previous, to: normalized, now: now)
+        onSessionChanged?()
         if state.isRunning { startTicking() }
         if let completed {
             announceCompletion(completed)
@@ -149,6 +155,14 @@ final class PomodoroStore {
         isEnabled = true
         if let completed = settleIfDue(now: clock()) { announceCompletion(completed) }
         if state.isRunning { startTicking() }
+    }
+
+    func applySyncedSession(_ session: PomodoroState, stats nextStats: PomodoroStats) {
+        state = session
+        stats = nextStats
+        focusAccumulator = PomodoroStats.FocusAccumulator()
+        if session.isRunning { startTicking() } else { stopTicking() }
+        persistNow()
     }
 
     func stop() {
@@ -211,6 +225,7 @@ final class PomodoroStore {
 
     private func apply(_ transition: PomodoroEngine.Transition) {
         state = transition.state
+        onSessionChanged?()
         if state.isRunning {
             startTicking()
         } else {
@@ -228,6 +243,7 @@ final class PomodoroStore {
     private func settleIfDue(now: Date) -> PomodoroPhase? {
         let settled = PomodoroEngine.settle(state, now: now, configuration: configuration)
         guard let completed = settled.completed else { return nil }
+        settledOnServer = state.endsAt.map { serverSettlesDeadline?($0) == true } ?? false
         state = settled.state
         stats = stats.recording(completed, at: now, calendar: calendar)
         return completed
@@ -235,10 +251,12 @@ final class PomodoroStore {
 
     private func announceCompletion(_ phase: PomodoroPhase) {
         persistNow()
-        if phase == .focus {
+        if phase == .focus, !settledOnServer {
             onFocusCompleted?(state.activeTaskID, configuration.focusMinutes)
         }
         onPhaseCompleted?(phase)
+        if !settledOnServer { onSessionChanged?() }
+        settledOnServer = false
     }
 
     private func dayKey(_ date: Date) -> String {

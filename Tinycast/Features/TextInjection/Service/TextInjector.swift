@@ -222,13 +222,16 @@ final class TextInjector {
     }
 
     /// A `changeCount` that never moves means nothing was selected, not that the old clipboard won.
-    func copySelection(from targetApp: NSRunningApplication?) async -> String? {
+    func copySelection(
+        from targetApp: NSRunningApplication?, promptForAccessibility: Bool = true
+    ) async -> String? {
         await deliveryQueue.drain()
-        guard finishPendingPasteboardOwnership(),
+        guard !Task.isCancelled, finishPendingPasteboardOwnership(),
             await activateAndWaitForTarget(targetApp, automaticGeneration: nil),
+            !Task.isCancelled,
             deliveryIsAllowed(
                 automaticGeneration: nil, targetApp: targetApp,
-                promptForInteractiveAccessibility: true)
+                promptForInteractiveAccessibility: promptForAccessibility)
         else { return nil }
         return await copySelection(from: targetApp, pasteboard: NSPasteboard.general)
     }

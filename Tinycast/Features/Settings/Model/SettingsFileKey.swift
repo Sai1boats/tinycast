@@ -58,6 +58,12 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case aiCommands = "ai.commands"
     case quickActionLanguage = "quickActions.targetLanguage"
     case quickActionCommands = "quickActions.commands"
+    case translationCommands = "translation.commands"
+    case translationDefaultEngine = "translation.defaultEngine"
+    case translationModel = "translation.model"
+    case translationFallbackToTraditional = "translation.fallbackToTraditional"
+    case translationSystemPrompt = "translation.systemPrompt"
+    case translationUserPrompt = "translation.userPrompt"
     case dictationMode = "dictation.mode"
     case dictationShortcut = "dictation.shortcut"
     case dictationPlaysSounds = "dictation.playsSounds"
@@ -126,6 +132,12 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case hideCurrentEvent = "calendar.hideCurrentEventAfterMinutes"
     case calendarCommands = "calendar.commands"
     case extensionsShowInLauncher = "extensions.showInLauncher"
+
+    case remoteSyncServerURL = "remoteSync.serverURL"
+    case remoteSyncDeviceName = "remoteSync.deviceName"
+    case remoteSyncPinnedCertSHA256 = "remoteSync.pinnedCertSHA256"
+    case remoteSyncNotes = "remoteSync.syncNotes"
+    case remoteSyncTodos = "remoteSync.syncTodos"
 
     var section: String { String(rawValue.prefix { $0 != "." }) }
 

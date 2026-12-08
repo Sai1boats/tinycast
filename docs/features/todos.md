@@ -37,3 +37,12 @@ Select the **Time reminder** bell and choose a preset or future date and time be
 a task or subtask. Overdue incomplete reminders highlight in red. Delivery follows this Mac's
 notification and Focus settings. Clicking a reminder opens its project and task. Clear the reminder
 and save to cancel it.
+
+
+## Cross-device sync
+
+Enable **Sync Todos** in **Settings → Backup → Remote Sync** to share this board and its Pomodoro
+session. The header’s cloud button requests a pass and shows the most recent result. Accepted
+boards go through the coordinator’s write queue and the same reminder reconciliation as a local
+edit. The Mac preserves in-progress editor input when another device changes the same row.
+See [Remote Sync](remote-sync.md) for revisions, deletion tombstones and focus accounting.

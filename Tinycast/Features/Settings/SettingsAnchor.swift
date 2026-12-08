@@ -59,6 +59,12 @@ extension SettingsAnchor {
     static let quickActionsModel = Self(tab: .quickActions, title: "Model")
     static let quickActionsTranslate = Self(tab: .quickActions, title: "Translate")
 
+    static let translationCommands = Self(tab: .translation, title: "Commands")
+    static let translationEngine = Self(tab: .translation, title: "Engine")
+    static let translationAI = Self(tab: .translation, title: "AI Translation")
+    static let translationPrompts = Self(tab: .translation, title: "Prompts")
+    static let translationTraditional = Self(tab: .translation, title: "Traditional Translation")
+
     static let dictationDictation = Self(tab: .dictation, title: "Dictation")
     static let dictationCommands = Self(tab: .dictation, title: "Commands")
     static let dictationModel = Self(tab: .dictation, title: "Model")
@@ -130,6 +136,7 @@ extension SettingsAnchor {
     static let backupExport = Self(tab: .backup, title: "Export")
     static let backupImport = Self(tab: .backup, title: "Import")
     static let backupImportFromRaycast = Self(tab: .backup, title: "Import from Raycast")
+    static let backupRemoteSync = Self(tab: .backup, title: "Remote Sync")
     static let backupSettingsFile = Self(tab: .backup, title: "Settings File")
 
     static let aboutAbout = Self(tab: .about, title: "About")

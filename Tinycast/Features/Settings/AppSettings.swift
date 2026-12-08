@@ -705,6 +705,30 @@ final class AppSettings {
         didSet { defaults.set(supportRemindersEnabled, forKey: Key.supportReminders.rawValue) }
     }
 
+    var remoteSyncEnabled: Bool {
+        didSet { defaults.set(remoteSyncEnabled, forKey: Key.remoteSyncEnabled.rawValue) }
+    }
+    var remoteSyncServerURL: String {
+        didSet { defaults.set(remoteSyncServerURL, forKey: Key.remoteSyncServerURL.rawValue) }
+    }
+    var remoteSyncDeviceName: String {
+        didSet { defaults.set(remoteSyncDeviceName, forKey: Key.remoteSyncDeviceName.rawValue) }
+    }
+    var remoteSyncPinnedCertSHA256: String {
+        didSet { defaults.set(remoteSyncPinnedCertSHA256, forKey: Key.remoteSyncPinnedCertSHA256.rawValue) }
+    }
+    var remoteSyncNotes: Bool {
+        didSet { defaults.set(remoteSyncNotes, forKey: Key.remoteSyncNotes.rawValue) }
+    }
+    var remoteSyncTodos: Bool {
+        didSet { defaults.set(remoteSyncTodos, forKey: Key.remoteSyncTodos.rawValue) }
+    }
+
+    var remoteSyncConfig: RemoteSyncConfig {
+        RemoteSyncConfig(isEnabled: remoteSyncEnabled, serverURL: remoteSyncServerURL, deviceName: remoteSyncDeviceName,
+                         pinnedCertSHA256: remoteSyncPinnedCertSHA256, syncNotes: remoteSyncNotes, syncTodos: remoteSyncTodos)
+    }
+
     /// Whether settings.json mirrors these settings; `AppCore` starts and stops the mirror.
     var settingsFileEnabled: Bool {
         didSet { defaults.set(settingsFileEnabled, forKey: Key.settingsFileEnabled.rawValue) }
@@ -963,6 +987,12 @@ final class AppSettings {
         supportRemindersEnabled =
             defaults.object(forKey: Key.supportReminders.rawValue) == nil
             || defaults.bool(forKey: Key.supportReminders.rawValue)
+        remoteSyncEnabled = defaults.bool(forKey: Key.remoteSyncEnabled.rawValue)
+        remoteSyncServerURL = defaults.string(forKey: Key.remoteSyncServerURL.rawValue) ?? RemoteSyncConfig.defaultServer
+        remoteSyncDeviceName = defaults.string(forKey: Key.remoteSyncDeviceName.rawValue) ?? Host.current().localizedName ?? "Mac"
+        remoteSyncPinnedCertSHA256 = defaults.string(forKey: Key.remoteSyncPinnedCertSHA256.rawValue) ?? ""
+        remoteSyncNotes = defaults.object(forKey: Key.remoteSyncNotes.rawValue) as? Bool ?? true
+        remoteSyncTodos = defaults.object(forKey: Key.remoteSyncTodos.rawValue) as? Bool ?? true
         settingsFileEnabled = defaults.bool(forKey: Key.settingsFileEnabled.rawValue)
     }
 }

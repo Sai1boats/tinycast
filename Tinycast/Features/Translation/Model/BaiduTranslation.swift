@@ -24,11 +24,15 @@ enum BaiduTranslation {
     }
 
     static func validateDocument(_ text: String, source: String, target: String) throws {
+        try validateInput(text, source: source, target: target)
+        guard text.utf8.count <= TranslationChunks.totalLimit else { throw Failure.tooLong }
+    }
+
+    static func validateInput(_ text: String, source: String, target: String) throws {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.empty }
         guard TranslationLanguage.codes.contains(source), TranslationLanguage.codes.contains(target) else {
             throw Failure.language
         }
-        guard text.utf8.count <= TranslationChunks.totalLimit else { throw Failure.tooLong }
     }
 
     static func validate(_ text: String, source: String, target: String) throws {

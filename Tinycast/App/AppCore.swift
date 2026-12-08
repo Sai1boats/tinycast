@@ -67,6 +67,7 @@ final class AppCore {
     let windowSwitch = WindowSwitchSession()
     let activationPolicy = ActivationPolicy()
     let uninstall = UninstallSession()
+    let remoteSync: RemoteSyncStore
     let notesStore: NotesStore
     let extensions: ExtensionManager
     let chatHistory: ChatHistoryStore
@@ -77,6 +78,8 @@ final class AppCore {
     let mcpSettings = MCPSettingsStore()
     let mcpOAuth = MCPOAuthManager()
     @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
+    let translationSettings = TranslationSettingsStore()
+    @ObservationIgnored private var translationSettingsVisible = false
     let quickActionSettings = QuickActionSettingsStore()
     let customQuickActions = CustomQuickActionStore()
     let chatGPTSubscription = ChatGPTSubscriptionManager()
@@ -292,6 +295,11 @@ final class AppCore {
         let chatHistory = ChatHistoryStore(directory: AppPaths.applicationSupport())
         self.launcherRanking = launcherRanking
         self.settings = settings
+        let deviceID = UserDefaults.standard.string(forKey: "remoteSyncDeviceID") ?? UUID().uuidString
+        UserDefaults.standard.set(deviceID, forKey: "remoteSyncDeviceID")
+        remoteSync = RemoteSyncStore(
+            config: settings.remoteSyncConfig, directory: AppPaths.applicationSupport().appending(component: "RemoteSync"),
+            tokens: RemoteSyncTokenStore(bundleIdentifier: Bundle.main.bundleIdentifier!), deviceID: deviceID)
         self.chatHistory = chatHistory
         supportReminders = SupportReminderStore(settings: settings)
         aiChats = AIChatSurfacesState(history: chatHistory)
@@ -327,6 +335,7 @@ final class AppCore {
                 self?.todosCoordinator.recordCompletedPomodoro(taskID: taskID, minutes: minutes)
             }
             todosCoordinator.load()
+            remoteSync.start(notes: notesStore, todos: todosCoordinator, focus: pomodoroStore)
             dictationAudioDucker.recover()
             applyAppearance()
             applyMotion()
@@ -495,6 +504,8 @@ final class AppCore {
             // Unconditional: a disabled feature has to take its command rows down with it.
             snippetCoordinator.applySnippetsLauncherPresence()
 
+            repairTranslationModel()
+            observeTranslationModels()
             observeFeatureSwitches()
 
             // First launch binds no hotkey, so guide once; the marker is written at show-time.
@@ -565,6 +576,7 @@ final class AppCore {
         await todosCoordinator.finishForTermination()
         await qrCodeCoordinator.finishPendingWork()
         await notesCoordinator.prepareForTermination()
+        await remoteSync.finishForTermination()
     }
 
     private func makeTodoFocusBridge() -> TodoFocusBridge {
@@ -673,9 +685,7 @@ final class AppCore {
     /// Only the tool whose own path or variables changed is checked again; the rest keep running.
     private func applyInstalledLaunches() {
         let revisions = aiSettings.launchRevisions
-        let enabled =
-            settings.aiEnabled || settings.quickActionsEnabled
-            ? aiSettings.enabledInstalledProviders : []
+        let enabled = installedAIEnabledKinds
         for kind in InstalledAIKind.allCases where appliedLaunchRevisions[kind] != revisions[kind] {
             guard enabled.contains(kind) else { continue }
             if kind == .codex {
@@ -690,9 +700,7 @@ final class AppCore {
 
     @discardableResult
     func applyInstalledAILifecycle() -> Task<Void, Never> {
-        let enabledKinds =
-            settings.aiEnabled || settings.quickActionsEnabled
-            ? aiSettings.enabledInstalledProviders : []
+        let enabledKinds = installedAIEnabledKinds
         var tasks: [Task<Void, Never>] = []
         if enabledKinds.contains(.codex) {
             tasks.append(
@@ -704,6 +712,116 @@ final class AppCore {
         }
         tasks.append(installedAI.ensure(enabledKinds: enabledKinds))
         return Task { for task in tasks { await task.value } }
+    }
+
+    private var installedAIEnabledKinds: Set<InstalledAIKind> {
+        if settings.aiEnabled || settings.quickActionsEnabled || translationSettingsVisible {
+            return aiSettings.enabledInstalledProviders
+        }
+        guard let kind = translationModel?.source.installedKind else { return [] }
+        var kinds: Set<InstalledAIKind> = [kind]
+        if let inherited = aiSettings.defaultModel?.source.installedKind { kinds.insert(inherited) }
+        return kinds.intersection(aiSettings.enabledInstalledProviders)
+    }
+
+    var translationModel: AIModelSelection? { translationSettings.model ?? aiSettings.defaultModel }
+
+    var translationModelLabel: String? {
+        guard let selection = translationModel else { return nil }
+        let name: String
+        switch selection.source {
+        case .appleIntelligence: name = AppleIntelligence.title
+        case .codex: name = chatGPTSubscription.models.first { $0.id == selection.model }?.name ?? selection.model
+        case .claude, .grok, .openCode, .cursor:
+            name = installedAI.models(for: selection.source)
+                .first { $0.id == selection.model }?.name ?? selection.model
+        case .api: name = selection.model
+        }
+        let effort = selection.effort ?? AIModelOption.withDefaultEffort(
+            selection, settings: aiSettings, subscription: chatGPTSubscription, installedAI: installedAI).effort
+        guard let effort else { return name }
+        return name + " · " + ChatGPTSubscription.Effort(id: effort, detail: nil).title
+    }
+
+    func setTranslationSettingsVisible(_ visible: Bool) {
+        translationSettingsVisible = visible
+        if visible { aiSettings.resolveDefaultModel() }
+        applyInstalledAILifecycle()
+    }
+
+    func prepareTranslationAI() -> Task<Void, Never>? {
+        repairTranslationModel()
+        aiSettings.resolveDefaultModel()
+        guard translationModel?.source.installedKind != nil else { return nil }
+        return applyInstalledAILifecycle()
+    }
+
+    func translationProvider() throws -> any AIProvider {
+        reconcileInstalledTranslationModels()
+        guard let selection = translationModel else {
+            throw AIProviderError.unavailable(String(localized: "No AI provider configured"))
+        }
+        return try AIProviderFactory.make(
+            selection: selection, settings: aiSettings, subscription: chatGPTSubscription,
+            installedAI: installedAI, guardrails: .permissiveContentTransformations)
+    }
+
+    private func repairTranslationModel() {
+        translationSettings.repairAPIModel(against: aiSettings.connections)
+        guard let model = translationSettings.model, let kind = model.source.installedKind else { return }
+        guard aiSettings.enabledInstalledProviders.contains(kind) else {
+            translationSettings.model = nil
+            return
+        }
+
+        let replacement: AIModelSelection
+        if kind == .codex {
+            if chatGPTSubscription.phase == .signedOut || chatGPTSubscription.phase.isUnavailable {
+                translationSettings.model = nil
+                return
+            }
+            let models = chatGPTSubscription.models
+            guard let choice = models.first(where: { $0.id == model.model })
+                ?? models.first(where: \.isDefault) ?? models.first
+            else { return }
+            replacement = .codex(
+                model: choice.id, effort: choice.resolvedEffort(choice.id == model.model ? model.effort : nil))
+        } else {
+            let status = installedAI.status(for: kind)
+            if status.phase == .signInRequired || status.phase == .notInstalled {
+                translationSettings.model = nil
+                return
+            }
+            guard let choice = status.models.first(where: { $0.id == model.model }) ?? status.models.first
+            else { return }
+            replacement = kind.selection(
+                model: choice.id, effort: choice.resolvedEffort(choice.id == model.model ? model.effort : nil))
+        }
+        if replacement != model { translationSettings.model = replacement }
+    }
+
+    private func observeTranslationModels() {
+        track(aiSettings, {
+            _ = $0.connections
+            _ = $0.defaultModel
+            _ = $0.enabledInstalledProviders
+        }, reproject: { $0.refreshTranslationModels() })
+        track(translationSettings, { _ = $0.model }, reproject: { $0.refreshTranslationModels() })
+        track(chatGPTSubscription, {
+            _ = $0.phase
+            _ = $0.models
+        }, reproject: { $0.reconcileInstalledTranslationModels() })
+        track(installedAI, { _ = $0.statuses }, reproject: { $0.reconcileInstalledTranslationModels() })
+    }
+
+    private func refreshTranslationModels() {
+        reconcileInstalledTranslationModels()
+        applyInstalledAILifecycle()
+    }
+
+    private func reconcileInstalledTranslationModels() {
+        aiSettings.reconcile(subscription: chatGPTSubscription, installedAI: installedAI)
+        repairTranslationModel()
     }
 
     /// Permissive guardrails: the text transformed is the reader's own, which `.default` refuses.
@@ -724,6 +842,10 @@ final class AppCore {
     // MARK: - Feature switches
 
     private func observeFeatureSwitches() {
+        track({ _ = $0.remoteSyncConfig }, reproject: { $0.remoteSync.configure($0.settings.remoteSyncConfig) })
+        track(notesStore, { _ = $0.notesDirectory }, reproject: {
+            $0.remoteSync.configure($0.settings.remoteSyncConfig, restart: true)
+        })
         track(
             {
                 _ = $0.windowManagementEnabled
@@ -962,7 +1084,7 @@ final class AppCore {
             fileURL: AppPaths.settingsFile(),
             bindings: SettingsFileSchema.bindings(
                 settings: settings, ai: aiSettings, quickActions: quickActionSettings,
-                shortcuts: shortcuts, launcher: launcher,
+                translation: translationSettings, shortcuts: shortcuts, launcher: launcher,
                 windowManagement: WindowManagementSettingsFile(
                     sizes: customWindowSizes, layouts: windowLayouts, rooms: rooms, aliases: aliases,
                     shortcuts: shortcuts)),

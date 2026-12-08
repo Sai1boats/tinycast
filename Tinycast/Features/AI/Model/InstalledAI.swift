@@ -64,6 +64,16 @@ enum InstalledAIKind: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
+    func selection(model: String, effort: String?) -> AIModelSelection {
+        switch self {
+        case .codex: .codex(model: model, effort: effort)
+        case .claude: .claude(model: model, effort: effort)
+        case .grok: .grok(model: model, effort: effort)
+        case .openCode: .openCode(model: model, effort: effort)
+        case .cursor: .cursor(model: model, effort: effort)
+        }
+    }
+
     /// What the Providers row says: Cursor keeps the reader's MCP; a managed policy owns Claude's.
     func isolationCaveat(hasManagedMCPPolicy: Bool) -> String? {
         switch self {

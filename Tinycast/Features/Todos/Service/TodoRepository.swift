@@ -20,6 +20,7 @@ struct TodoRepository: Sendable {
     @concurrent func save(_ board: TodoBoard) async throws {
         let data = try JSONEncoder().encode(board.validated())
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Task.checkCancellation()
         try data.write(to: url, options: .atomic)
     }
 }

@@ -111,7 +111,8 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
-        + navigation + notes + pomodoro + calendar + emoji + ai + quickActions + dictation + extensions + permissions
+        + navigation + notes + pomodoro + calendar + emoji + ai + quickActions + translation
+        + dictation + extensions + permissions
         + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -346,6 +347,17 @@ enum SettingsSearchCatalog {
         .init(
             .quickActionsTranslate, "Translate to",
             keywords: ["language", "locale"])
+    ]
+
+    private static let translation: [SettingsSearchEntry] = [
+        .init(pane: .translation, keywords: ["quick translate", "Baidu", "Apple", "AI"]),
+        .init(group: .translationCommands, "Quick Translate", keywords: ["shortcut", "alias", "selected text"]),
+        .init(.translationEngine, "Default Engine", keywords: ["provider", "Baidu", "Apple", "AI"]),
+        .init(.translationEngine, "Fall back to traditional translation", keywords: ["fallback"]),
+        .init(.translationAI, "Model", keywords: ["AI", "LLM", "provider"]),
+        .init(.translationAI, "Reasoning effort", keywords: ["thinking"]),
+        .init(group: .translationPrompts, "Customize prompts", keywords: ["system prompt", "user prompt", "template"]),
+        .init(group: .translationTraditional, "Traditional Translation", keywords: ["Baidu", "APP ID", "secret", "Apple"])
     ]
 
     private static let dictation: [SettingsSearchEntry] = [
@@ -667,6 +679,8 @@ enum SettingsSearchCatalog {
         .init(
             pane: .backup,
             keywords: ["export", "import", "restore", "migrate", "raycast"]),
+        .init(group: .backupRemoteSync, "Remote Sync", keywords: ["sync", "PWA", "notes", "todos", "certificate"]),
+        .init(.backupRemoteSync, "Sync Token", keywords: ["bearer", "keychain", "pair"]),
         .init(
             .backupExport, "Export Backup",
             keywords: ["save", "tinycast file", "archive"]),

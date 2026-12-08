@@ -199,9 +199,7 @@ final class LauncherCoordinator {
         case .textDiff:
             core.utilityCoordinator.show(.textDiff)
         case .quickTranslate:
-            core.translationCoordinator.show(selection: false)
-        case .translateSelection:
-            core.translationCoordinator.show(selection: true)
+            core.translationCoordinator.show()
         case .summarize:
             core.quickActionCoordinator.run(.summarize)
         case .qrCode:

@@ -38,9 +38,17 @@ struct TranslationResultText: NSViewRepresentable {
         }
         context.coordinator.rendered = (paragraphs, bilingual, fontSize)
         storage.setAttributedString(Self.render(paragraphs, bilingual: bilingual, fontSize: fontSize))
-        // A long text arrives chunk by chunk; the reader keeps their place while it grows.
-        let grows = previous.map { !$0.paragraphs.isEmpty && paragraphs.starts(with: $0.paragraphs) } ?? false
+        let grows = previous.map {
+            !$0.paragraphs.isEmpty && (paragraphs.starts(with: $0.paragraphs) || extendsSingleParagraph($0.paragraphs))
+        } ?? false
         if !grows { view.scroll(.zero) }
+    }
+
+    private func extendsSingleParagraph(_ previous: [TranslationResult.Paragraph]) -> Bool {
+        guard previous.count == 1, paragraphs.count == 1,
+            let before = previous.first, let after = paragraphs.first
+        else { return false }
+        return before.source == after.source && after.text.hasPrefix(before.text)
     }
 
     private static func render(

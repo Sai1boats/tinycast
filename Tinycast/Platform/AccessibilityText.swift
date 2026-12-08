@@ -10,7 +10,7 @@ enum AccessibilityText {
     /// The two have different fixes; collapsing them tells a reader to select what they selected.
     enum Selection: Equatable {
         case text(String)
-        case noFocusedElement
+        case unreadable
         case empty
     }
 
@@ -35,15 +35,15 @@ enum AccessibilityText {
     }
 
     static func read(in app: NSRunningApplication) -> Selection {
-        guard let element = focusedElement(in: app) else { return .noFocusedElement }
+        guard let element = focusedElement(in: app) else { return .unreadable }
         var value: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(
             element,
             kAXSelectedTextAttribute as CFString,
             &value)
         if status == .success, let text = value as? String, !text.isEmpty { return .text(text) }
-        guard let web = webSelection(in: element), !web.isEmpty else { return .empty }
-        return .text(web)
+        if let web = webSelection(in: element) { return web.isEmpty ? .empty : .text(web) }
+        return status == .success || status == .noValue ? .empty : .unreadable
     }
 
     /// A narrower question, for callers that can act on the text but not on why there is none.

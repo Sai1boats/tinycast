@@ -18,6 +18,7 @@ final class NotesStore {
     func togglePin(_ id: NoteID) {
         if !pinnedIDs.insert(id).inserted { pinnedIDs.remove(id) }
         persistPins(pinnedIDs)
+        onDidMutate?()
     }
 
     enum Issue: Sendable {
@@ -48,7 +49,8 @@ final class NotesStore {
     private(set) var notesDirectory: URL
     var onIssue: ((Issue) -> Void)?
 
-    private var repository: NotesRepository
+    @ObservationIgnored var onDidMutate: (() -> Void)?
+    private(set) var repository: NotesRepository
     private let loadSelection: @Sendable () -> NoteID?
     private let saveSelection: @Sendable (NoteID?) -> Void
     @ObservationIgnored private var saveDebounce: Task<Void, Never>?
@@ -107,6 +109,24 @@ final class NotesStore {
         await reload(preferredID: activeID ?? loadSelection())
     }
 
+    func applyRemoteReload() async {
+        if isLoaded { _ = await reload() }
+    }
+
+    func applySyncedPin(_ pinned: Bool, to id: NoteID, expecting previous: Bool) {
+        guard pinnedIDs.contains(id) == previous, previous != pinned else { return }
+        if pinned { pinnedIDs.insert(id) } else { pinnedIDs.remove(id) }
+        persistPins(pinnedIDs)
+    }
+
+    func surfaceRemoteConflict(remoteSource: String) {
+        guard isDirty else { return }
+        saveDebounce?.cancel()
+        saveDebounce = nil
+        saveFailed = true
+        saveState = .conflict(diskSource: remoteSource)
+    }
+
     func updateSource(_ updated: String) {
         guard activeID != nil, updated != source else { return }
         source = updated
@@ -120,6 +140,7 @@ final class NotesStore {
 
     @discardableResult
     func retrySave() async -> Bool {
+        if case .conflict = saveState { return false }
         saveFailed = false
         return await flush()
     }
@@ -187,6 +208,7 @@ final class NotesStore {
         switch result {
         case .success(let payload):
             apply(payload.0, summaries: payload.1)
+            onDidMutate?()
             return true
         case .failure(let failure):
             publish(.operation(failure))
@@ -206,6 +228,7 @@ final class NotesStore {
         switch result {
         case .success(let payload):
             summaries = payload.1
+            if payload.0 > 0 { onDidMutate?() }
             return payload.0
         case .failure(let failure):
             publish(.operation(failure))
@@ -265,6 +288,7 @@ final class NotesStore {
                 activeID = payload.0
                 saveSelection(payload.0)
             }
+            onDidMutate?()
             return payload.0
         case .failure(let failure):
             publish(.operation(failure))
@@ -295,6 +319,7 @@ final class NotesStore {
             } else {
                 summaries = payload.1
             }
+            onDidMutate?()
             return true
         case .failure(let failure):
             publish(.operation(failure))
@@ -422,6 +447,7 @@ final class NotesStore {
             saveState = savedSource == source ? .saved : .saving
             self.summaries = summaries
             isDirty = savedSource != source
+            onDidMutate?()
             if !isDirty, let pending = pendingRelocation {
                 Task { [weak self] in await self?.relocate(to: pending) }
             }

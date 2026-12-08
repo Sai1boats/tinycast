@@ -1,105 +1,102 @@
 # Quick Translate
 
-A native, resizable floating panel that translates with Baidu General Translation first and Apple's
-on-device translator whenever Baidu cannot answer. It is separate from the Apple-powered Quick Action.
-**Quick Translate** opens an editable source; **Translate Selected Text** reads the app behind the
-palette and translates immediately. Both commands are in Settings → Commands, where shortcuts and
-aliases can be assigned.
+**Quick Translate** opens a resizable floating panel. One launcher command or shortcut handles both
+selected text and manual input. It opens the panel immediately and quietly tries to read the
+selection from the app behind the launcher if Accessibility is already granted. A readable selection
+fills the source, shows its app name and translates automatically. If there is no usable selection,
+the source editor takes focus for manual input. Reopening a closed panel starts with a clean source.
+Invoking the command again in an open panel keeps its text until a new selection is captured.
 
 ## Invariants
 
-- `AppCore` owns `TranslationCoordinator`. Views receive it through the environment. Closing the panel
-  or terminating cancels owned work; request generations and panel-session identities reject late
-  results — from Baidu, from any chunk of a long text, and from the Apple fallback alike.
-- **Baidu is always asked first when credentials exist.** Apple answers only when Baidu has no
-  credentials, the text is over the long-text limit, or a request fails for a reason another
-  translator could fix: authentication, rate limit, balance, an unavailable service, a malformed
-  reply or a network error. Empty input, an invalid language choice and cancellation never fall back.
-  `BaiduTranslation.allowsFallback(after:)` is that whole rule, pure and tested.
-- A fallback always says so: the footer names Apple Translation and the reason Baidu did not answer.
-  When Apple fails too, both reasons are reported together.
-- `BaiduTranslationService` uses a private ephemeral URL session without URL cache, cookies or credential
-  storage. Requests are HTTPS POST with a 15-second timeout and no automatic retries.
-- APP ID and secret are stored together in the channel-specific `baidu-translation` Keychain scope.
-  They are never settings-file or backup entries. No credentials or translations are logged.
-  Missing credentials never block the panel; the footer offers **Set Up Baidu…** instead.
-- Source, result, language selections, pin state, text size, the bilingual toggle and the last 20
-  successful translations are session-only. History never goes to disk. Editing source or language
-  cancels and invalidates the previous result, including a long text still arriving chunk by chunk.
-- The destination application is captured before opening the panel, and never becomes Tinycast itself.
-  Selected-text capture and delivery use the existing permission-checked text-injection services.
-  Failed delivery copies the translation and reports it; no unrequested paste occurs.
-- `Model/` stays Foundation-only. Language codes, chunking, paragraph alignment, the fallback rule,
-  UTF-8 limits, response decoding and bounded history compile directly in `translation-test`.
+- `AppCore` owns `TranslationSettingsStore` and `TranslationCoordinator`. Views receive their
+  dependencies through the environment. Request generations and panel sessions reject stale
+  selection, streaming deltas, chunks and fallback responses after an edit, stop, switch or close.
+- **AI Translation is the default.** It streams through Tinycast's `AIProviderFactory` and uses the
+  model and reasoning effort chosen in **Settings → Translation**. **Follow AI Default** inherits
+  the AI pane's default. Removed connections and unavailable installed providers are reconciled
+  against the current catalog. Installed provider discovery follows the Translation route and runs
+  while its Settings pane is open.
+- **Fall back to traditional translation** is enabled by default. If AI fails, Quick Translate
+  tries Baidu with configured credentials, or Apple Translation otherwise. Baidu failures that
+  Apple can answer also fall back when Baidu was chosen directly. Invalid input and cancellation
+  stop the request. The footer names the engine in use, the resolved languages and any fallback
+  reasons. A missing AI route or Baidu credentials links to Settings.
+- AI reasoning is separate from the translation, initially collapsed, and never goes into history,
+  Copy Translation or Paste Translation. Only a complete translation can be copied or pasted with
+  those actions.
+- The command checks Accessibility trust without prompting. A known empty selection stays empty.
+  Where the app cannot expose its selection, a borrowed clipboard copy may recover it. An edit
+  wins over late selection capture. Paste writes to the captured app, and failed delivery copies
+  the translation and reports it.
+- Baidu APP ID and secret stay in the channel-specific `baidu-translation` Keychain scope.
+  Translation preferences mirror into the opt-in settings file. The settings backup excludes
+  Translation routing and prompt preferences. Source, results and the last 20 successful translations
+  are in memory only.
+- The translation models compile without AppKit or SwiftUI. The coordinator alone owns the panel
+  session and request lifetime.
 
-## Long text
+## Settings
 
-Baidu takes at most 6000 UTF-8 bytes per request. `TranslationChunks.split` groups whole lines under
-that limit, in reading order, so chunks rejoin to the exact source. A single line longer than the limit
-breaks after a sentence (`。！？；.!?;`) where it can, otherwise between grapheme clusters; such a line
-then reads as several paragraphs. Up to ten chunks (60000 bytes) go to Baidu, one after another, 1.1 s
-apart because Baidu's standard tier answers one request per second. Each chunk after the first reuses
-the languages the first resolved, so a mixed document is not split between two targets. Longer text
-goes straight to Apple.
+**Settings → Translation** holds the Quick Translate shortcut, launcher alias and visibility, the
+default engine, AI fallback, the model and effort, prompt templates and Baidu credentials. The panel
+engine menu switches engines for the current session and retranslates any source already entered.
+The gear and the menu's **Translation Settings…** entry open the native Settings pane.
 
-Results are paragraphs, not one string: `TranslationResult.paragraphs` pairs every non-blank source line
-with Baidu's translated line and keeps blank lines as blank paragraphs, so the translation keeps the
-source's paragraph breaks. When Baidu returns a different number of lines, its own `src`/`dst` pairs are
-kept instead. Apple translates the same lines as one batch (`TextTranslator.translate(_:from:to:)`), so
-both providers produce the same shape.
+The **Customize prompts** disclosure shows the default system and user templates and lets you edit
+or reset each. The system template asks for fluent, accurate translation of each complete source
+item and preservation of tone, paragraph breaks, code and placeholders. The default user template
+starts with `Translate to {{to}}:` followed by a blank line and `{{text}}`. The templates use the
+target's concrete English name for `{{to}}` and the original input for `{{text}}`. Optional document
+context fields `{{title_prompt}}`, `{{summary_prompt}}`, `{{terms_prompt}}` and `{{imt_style_guide}}`
+render empty when not supplied. Trailing blank lines left by those fields are removed.
 
-While a long text is in flight, the translation pane shows the chunks already translated and
-"Translating part n of m". Copy and paste stay disabled until the whole text has arrived.
+With an automatic target, AI detects the input language locally. Simplified Chinese, Traditional
+Chinese and Cantonese target English. Other inputs target Simplified Chinese. An explicit target
+uses the selected language. Swap uses the latest resolved direction and, if available, the
+translation as the new source.
 
 ## Interaction
 
-The panel opens at 960 × 560 points (minimum 680 × 420). The header holds text size, expand, settings,
-keep-on-top and close. Below it, the source and target language menus sit around Swap, with Translate
-at the end. Source and translation are two cards, side by side from 820 points wide and stacked below
-that. Each card's header carries its own tools: the source card shows a character and paragraph count
-(and how many parts a long text is sent in), history arrows, clear, read clipboard and copy; the
-translation card has the bilingual toggle, copy and paste.
+The glass panel opens at 960 × 560 points (minimum 680 × 420). The header shows the engine menu,
+the source app badge when applicable, and controls for text size, expand or restore, Settings, pin
+and close. Source and translation sit side by side from 820 points and stack at narrower widths.
+**Stop** cancels the active request. While AI streams, the translation grows in place, with a
+separate disclosure for thinking when the provider emits it.
 
-The translation is a read-only native text view, so long output selects, scrolls and copies like a
-document; it keeps the reader's scroll position while chunks arrive. **Show Side by Side** interleaves
-each source paragraph, in secondary ink, above its translation. ⌘− and ⌘= change the text size of both
-cards between 12 and 26 points. **Expand** grows the panel to most of the screen it is on, and
-**Restore Size** returns it to where it was.
+- Return or ⌘Return translates. Shift-Return inserts a newline and IME confirmation stays with the editor.
+- ⌥↑ and ⌥↓ browse session history, and ⌘− and ⌘= change the text size of both panes.
+- ⌘⇧C copies the translation and ⌘⇧Return pastes it to the captured app.
+- The source card offers history arrows, clear, read clipboard and copy. The translation card can
+  show the source with the translation, and its text view supports normal selection and scrolling.
+- The pin keeps the panel open when it loses focus. Escape dismisses it.
 
-Return translates; Shift-Return inserts a newline without consuming IME composition.
-⌘Return also translates, ⌘⇧C copies the result, and ⌘⇧Return pastes to the captured app.
-The arrows or ⌥↑/⌥↓ recall session history. The pin keeps the panel open when focus leaves it.
-Escape dismisses the panel. The gear opens inline credential settings.
+## Traditional providers
 
-Source Auto Detect is Baidu's `auto`. Target Auto is an explicit Chinese/English convenience:
-NaturalLanguage detects the input locally when source is automatic, Chinese varieties target English,
-and other input targets Simplified Chinese. A manually selected target bypasses that policy. The footer
-shows the provider and the language codes it resolved. Swap uses resolved languages and, if available,
-the translated text as the new source. It refuses an unresolved automatic direction.
+Baidu sends HTTPS POST requests through a private ephemeral session, with no URL cache, cookies,
+credential storage or automatic retries. The signing step hashes the original UTF-8 text with
+Baidu's required MD5 signature before form encoding. A literal plus sign is sent as `%2B`.
 
-Apple's translator uses `TranslationLanguage.apple` to map the panel's Baidu codes (`jp` → `ja`,
-`cht` → `zh-Hant`, …); Cantonese has no Apple equivalent, so choosing it cannot fall back. Apple uses
-installed language pairs only — a missing pair reports where to download it, as the Quick Action does.
+`TranslationChunks` groups whole lines into requests of at most 6000 UTF-8 bytes. An overlong line
+splits at a sentence boundary or between grapheme clusters. At most ten chunks go to Baidu,
+1.1 seconds apart. Later chunks use the first response's languages. While chunks arrive, the pane
+shows translated output and the current part. Longer input falls back to Apple.
 
-The API signs the original UTF-8 text using Baidu's mandated MD5 of APP ID + text + salt + secret, then
-form-encodes the fields. A literal plus sign must be encoded as `%2B`. The pure harness checks the
-published signing example, reserved characters, multibyte limits, chunking, blank-line alignment, the
-fallback rule, language mapping, error and malformed responses, automatic targeting and bounded
-history. `translation-session-test` compiles the shipped coordinator with isolated service doubles to
-verify cancelled requests, late replies, language changes, close/reopen, delayed selection capture,
-the Apple fallback after a Baidu failure, translating without credentials and late fallback results.
+Apple Translation uses installed language pairs on-device. The panel maps its language codes
+to Apple identifiers, keeping Chinese scripts distinct while accepting equivalent regional spellings.
+Cantonese has no Apple equivalent. An unavailable language pair reports where to download it.
+Both traditional providers keep paragraph order and blank lines when aligning output with the source.
 
-## Manual verification
+## Verification
 
-Open both commands in Chinese and English appearances. Verify focus, Return versus Shift-Return and
-Chinese IME confirmation; resize across the side-by-side width; expand and restore; change text size;
-toggle bilingual view; open both language menus; pin and switch apps; navigate history; edit during a
-slow request and close/reopen before it completes. Paste a text over 6000 bytes and watch it arrive in
-parts. Configure real Baidu credentials to verify live translation, signature/credit/rate-limit errors
-and selection/paste in Safari, a text editor and an app that cannot expose its selection; remove them,
-or go offline, to see Apple answer with the reason in the footer. These need credentials, installed
-Apple language pairs and app-level Accessibility grants and are not implied by a passing build or
-mocked harness.
+`translation-test` covers exact AI prompt rendering, optional placeholders, engine selection and
+fallback rules, Baidu signing, chunking, paragraph alignment, languages and bounded history.
+`translation-session-test` runs the shipped coordinator with service doubles. It covers silent
+selection capture, late selection after typing, AI deltas and reasoning, stop, stale requests,
+engine switching and AI → Baidu → Apple fallback.
 
-Apple translation resolves installed language pairs across regional spellings while keeping scripts
-distinct. Long-text requests still translate paragraph batches and preserve paragraph identifiers.
+For live acceptance, use the command with and without selected text, switch engines during a stream,
+and check the panel in light and dark appearances at widths above and below the stacking threshold.
+Check Settings navigation, keyboard shortcuts, IME confirmation, pinning, history and the thinking
+disclosure. Live providers require configured AI or Baidu access or an installed Apple language
+pair. End-to-end selection and paste require Accessibility.

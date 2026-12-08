@@ -31,6 +31,11 @@ struct BaiduTranslationService: Sendable {
         try KeychainSecretStore.baiduTranslation.setSecret(value, for: account)
     }
 
+    @concurrent static func clearCredentials() async throws {
+        try Task.checkCancellation()
+        try KeychainSecretStore.baiduTranslation.removeSecret(for: account)
+    }
+
     static func request(
         text: String, source: String, target: String, credentials: Credentials, salt: String
     ) throws -> URLRequest {

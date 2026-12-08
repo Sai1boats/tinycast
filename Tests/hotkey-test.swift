@@ -335,6 +335,9 @@ struct DoubleTapDetectorTests {
     // MARK: - Built-in command mappings
 
     static func commandActions() {
+        expect(CommandID(rawValue: "command:translate-selection") == nil, "retired Translate hotkey IDs are ignored")
+        expect(HotKeyAction.builtInActions.contains(.command(.quickTranslate)), "Quick Translate keeps its shortcut")
+
         expect(
             CommandID.createCustomCommand.englishName == "Create Custom Command",
             "launcher search keeps the explicit English command name")

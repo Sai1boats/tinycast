@@ -5,19 +5,19 @@ import Foundation
 enum SettingsFileSchema {
     static func bindings(
         settings: AppSettings, ai: AISettingsStore, quickActions: QuickActionSettingsStore,
-        shortcuts: HotKeySettingsFile, launcher: LauncherSettingsFile,
+        translation: TranslationSettingsStore, shortcuts: HotKeySettingsFile, launcher: LauncherSettingsFile,
         windowManagement: WindowManagementSettingsFile
     ) -> [SettingsFileBinding] {
         SettingsFileKey.allCases.map { key in
             binding(
                 for: key, settings: settings, ai: ai, quickActions: quickActions,
-                shortcuts: shortcuts, launcher: launcher, windowManagement: windowManagement)
+                translation: translation, shortcuts: shortcuts, launcher: launcher, windowManagement: windowManagement)
         }
     }
 
     private static func binding(
         for key: SettingsFileKey, settings: AppSettings, ai: AISettingsStore,
-        quickActions: QuickActionSettingsStore, shortcuts: HotKeySettingsFile,
+        quickActions: QuickActionSettingsStore, translation: TranslationSettingsStore, shortcuts: HotKeySettingsFile,
         launcher: LauncherSettingsFile, windowManagement: WindowManagementSettingsFile
     ) -> SettingsFileBinding {
         func bind<Root: AnyObject, Value: SettingsFileValue>(
@@ -28,6 +28,13 @@ enum SettingsFileSchema {
         }
 
         switch key {
+        case .remoteSyncServerURL:
+            return bind(settings, \.remoteSyncServerURL) { RemoteSyncConfig.normalizedURL($0)?.absoluteString }
+        case .remoteSyncDeviceName: return bind(settings, \.remoteSyncDeviceName)
+        case .remoteSyncPinnedCertSHA256:
+            return bind(settings, \.remoteSyncPinnedCertSHA256) { $0.isEmpty ? "" : RemoteSyncConfig.fingerprint($0) }
+        case .remoteSyncNotes: return bind(settings, \.remoteSyncNotes)
+        case .remoteSyncTodos: return bind(settings, \.remoteSyncTodos)
         case .launcherShortcut:
             return shortcuts.binding(
                 for: key, action: .togglePalette, name: String(localized: "App Launcher"))
@@ -86,6 +93,12 @@ enum SettingsFileSchema {
         case .aiCommands: return launcher.commandsBinding(for: key, owner: .ai)
         case .quickActionLanguage: return bind(quickActions, \.settings.targetLanguage)
         case .quickActionCommands: return launcher.commandsBinding(for: key, owner: .quickActions)
+        case .translationCommands: return launcher.commandsBinding(for: key, owner: .translation)
+        case .translationDefaultEngine: return bind(translation, \.defaultEngine)
+        case .translationModel: return bind(translation, \.model)
+        case .translationFallbackToTraditional: return bind(translation, \.fallbackToTraditional)
+        case .translationSystemPrompt: return bind(translation, \.systemPrompt)
+        case .translationUserPrompt: return bind(translation, \.userPrompt)
         case .fileSearchEnabled: return bind(settings, \.fileSearchEnabled)
         case .fileSearchScopes: return bind(settings, \.fileSearchScopes)
         case .fileSearchIgnorePatterns: return bind(settings, \.fileSearchIgnorePatterns)
@@ -184,6 +197,23 @@ enum SettingsFileSchema {
     private static func folder(_ path: String?) -> String?? {
         guard let path else { return .some(nil) }
         return AppPaths.isFolderPath(path) ? path : nil
+    }
+}
+
+extension TranslationEngine: SettingsFileRawValue {}
+
+extension AIModelSelection: SettingsFileValue {
+    init?(settingsJSON: SettingsFileJSON) {
+        guard let selection = try? JSONDecoder().decode(Self.self, from: SettingsFileFormat.render(settingsJSON))
+        else { return nil }
+        self = selection
+    }
+
+    var settingsJSON: SettingsFileJSON {
+        guard let data = try? JSONEncoder().encode(self),
+            let object = try? JSONSerialization.jsonObject(with: data)
+        else { return .null }
+        return SettingsFileJSON(jsonObject: object)
     }
 }
 

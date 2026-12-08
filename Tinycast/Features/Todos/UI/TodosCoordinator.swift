@@ -32,6 +32,7 @@ final class TodosCoordinator {
     var showCompletedGroup = false
     var selectedID: UUID?
     var inspectorOpen = true
+    var inspectorDraftID: UUID?
     private(set) var inlineSubtaskParentID: UUID?
     var inlineSubtaskDraft = ""
     var composerPriority: TodoPriority = .none
@@ -39,6 +40,8 @@ final class TodosCoordinator {
     var canUndoDelete: Bool { lastDeletedBoard != nil }
     @ObservationIgnored private var lastDeletedBoard: TodoBoard?
     @ObservationIgnored private var undoClearTask: Task<Void, Never>?
+    @ObservationIgnored weak var remoteSync: (any RemoteSyncReporting)?
+    @ObservationIgnored var onDidPersistBoard: ((TodoBoard) -> Void)?
     @ObservationIgnored var focusBridge: TodoFocusBridge?
 
     init(repository: TodoRepository, activation: ActivationPolicy?, reminders: any TodoReminderScheduling,
@@ -337,26 +340,16 @@ final class TodosCoordinator {
 
     func recordCompletedPomodoro(taskID: UUID, minutes: Int) {
         let clampedMinutes = max(1, minutes)
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.pending?.value
+        perform(enqueue: true) {
             if !self.loaded {
-                do {
-                    self.board = try await self.repository.load()
-                    self.loaded = true
-                } catch {
-                    return
-                }
+                self.board = try await self.repository.load()
+                self.loaded = true
             }
             guard let index = self.board.items.firstIndex(where: { $0.id == taskID }) else { return }
             var next = self.board
             next.items[index].completedPomodoros = next.items[index].effectiveCompletedPomodoros + 1
             next.items[index].focusedMinutes = next.items[index].effectiveFocusedMinutes + clampedMinutes
-            do {
-                try await self.persist(next)
-            } catch {
-                self.errorMessage = error.localizedDescription
-            }
+            try await self.persist(next)
         }
     }
 
@@ -450,10 +443,35 @@ final class TodosCoordinator {
         if !waitingForDialog { await pending?.value }
     }
 
-    private func persist(_ next: TodoBoard) async throws {
+    func applySyncedBoard(_ next: TodoBoard, expecting expected: TodoBoard? = nil) async throws {
+        try Task.checkCancellation()
+        let previous = expected ?? board
+        guard !terminating, loaded, pending == nil, board == previous else { throw CancellationError() }
+        guard next != board else { return }
+        guard !canUndoDelete else { throw CancellationError() }
+        for id in [editingID, inlineSubtaskParentID, inspectorDraftID].compactMap({ $0 }) {
+            guard previous.items.first(where: { $0.id == id }) == next.items.first(where: { $0.id == id })
+            else { throw CancellationError() }
+        }
+        let accepted = try next.validated()
+        var failure: Error?
+        perform {
+            do {
+                try Task.checkCancellation()
+                try await self.persist(accepted, fromSync: true)
+            } catch { failure = error }
+        }
+        if let task = pending {
+            await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        }
+        if let failure { throw failure }
+    }
+
+    private func persist(_ next: TodoBoard, fromSync: Bool = false) async throws {
         try await repository.save(next)
         let previous = board
         board = next
+        if !fromSync { onDidPersistBoard?(next) }
         guard previous.items != next.items else { return }
         do { try await reminders.synchronize(next.items) } catch {
             canRetry = true
@@ -470,15 +488,21 @@ final class TodosCoordinator {
         inspectorOpen = true
     }
 
-    private func perform(_ operation: @escaping @MainActor () async throws -> Void) {
-        guard !terminating, pending == nil else { return }
+    @ObservationIgnored private var pendingID = 0
+
+    private func perform(enqueue: Bool = false, _ operation: @escaping @MainActor () async throws -> Void) {
+        guard !terminating, enqueue || pending == nil else { return }
+        let preceding = pending
         canRetry = false
         errorMessage = nil
+        pendingID &+= 1
+        let identity = pendingID
         pending = Task {
             defer {
-                pending = nil
+                if pendingID == identity { pending = nil }
                 revealRequestedItem()
             }
+            await preceding?.value
             do { try await operation() } catch { errorMessage = error.localizedDescription }
         }
     }

@@ -38,6 +38,7 @@ final class NotesCoordinator {
     enum Menu { case outline, actions }
     var menu: Menu?
     private var imports: [UUID: Task<Void, Never>] = [:]
+    var remoteSync: RemoteSyncStore { core.remoteSync }
     var notesDirectory: URL { store.notesDirectory }
     var pinnedIDs: Set<NoteID> { store.pinnedIDs }
     var availableTags: [String] { store.availableTags }
@@ -589,6 +590,7 @@ extension NotesCoordinator {
                 else { return }
                 let alt = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
                 format(.insertImage(alt: alt, path: path))
+                store.onDidMutate?()
             } catch {
                 if !Task.isCancelled { core.showMessage(error.localizedDescription, tone: .danger) }
             }

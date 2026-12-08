@@ -224,21 +224,7 @@ final class AISettingsStore {
             return
         }
         guard let replacement = models.first else { return }
-        switch kind {
-        case .claude:
-            defaultModel = .claude(
-                model: replacement.id, effort: replacement.resolvedEffort(nil))
-        case .grok:
-            defaultModel = .grok(
-                model: replacement.id, effort: replacement.resolvedEffort(nil))
-        case .openCode:
-            defaultModel = .openCode(
-                model: replacement.id, effort: replacement.resolvedEffort(nil))
-        case .cursor:
-            defaultModel = .cursor(
-                model: replacement.id, effort: replacement.resolvedEffort(nil))
-        case .codex: break
-        }
+        defaultModel = kind.selection(model: replacement.id, effort: replacement.resolvedEffort(nil))
     }
 
     /// Nothing chosen yet takes the route that needs no account, leaving a real stored selection.

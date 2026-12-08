@@ -50,6 +50,7 @@ struct NoteEditorHeaderView: View {
             Spacer(minLength: 0)
                 .frame(maxHeight: .infinity)
                 .overlay { NoteTitlebarDragRegion(onDoubleClick: notes.moveToTopRight) }
+            RemoteSyncIndicator(store: notes.remoteSync)
             HStack(spacing: Theme.Spacing.xxs) {
                 NoteToolButton(
                     "text.alignleft", String(localized: "Outline") + "  ⌥⌘O", selected: notes.menu == .outline

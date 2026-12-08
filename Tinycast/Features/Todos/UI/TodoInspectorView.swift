@@ -29,6 +29,9 @@ struct TodoInspectorView: View {
         .onChange(of: selectedItem) { _, _ in
             syncDrafts()
         }
+        .onChange(of: titleDraft) { updateDraftStatus() }
+        .onChange(of: notesDraft) { updateDraftStatus() }
+        .onDisappear { coordinator.inspectorDraftID = nil }
     }
 
     private var emptyInspector: some View {
@@ -424,6 +427,11 @@ struct TodoInspectorView: View {
                     }
             }
         }
+    }
+
+    private func updateDraftStatus() {
+        guard let item = selectedItem else { coordinator.inspectorDraftID = nil; return }
+        coordinator.inspectorDraftID = titleDraft != item.title || notesDraft != (item.notes ?? "") ? item.id : nil
     }
 
     private func syncDrafts() {

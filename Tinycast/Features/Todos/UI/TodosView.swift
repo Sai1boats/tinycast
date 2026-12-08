@@ -68,6 +68,7 @@ struct TodosView: View {
                     .background(Theme.Colors.controlSurface, in: Capsule())
             }
             Spacer()
+            RemoteSyncIndicator(store: coordinator.remoteSync)
             Button {
                 coordinator.inspectorOpen.toggle()
             } label: {

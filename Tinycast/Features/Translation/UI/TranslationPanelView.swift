@@ -7,19 +7,15 @@ struct TranslationPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
             header
-            if coordinator.showsSettings {
-                TranslationCredentialsView()
-            } else {
-                languages
-                let layout = isWide
-                    ? AnyLayout(HStackLayout(spacing: Theme.Spacing.xl))
-                    : AnyLayout(VStackLayout(spacing: Theme.Spacing.xl))
-                layout {
-                    sourcePane
-                    resultPane
-                }
-                footer
+            languages
+            let layout = isWide
+                ? AnyLayout(HStackLayout(spacing: Theme.Spacing.xl))
+                : AnyLayout(VStackLayout(spacing: Theme.Spacing.xl))
+            layout {
+                sourcePane
+                resultPane
             }
+            footer
             if !coordinator.message.isEmpty {
                 Text(coordinator.message)
                     .font(.callout)
@@ -31,6 +27,7 @@ struct TranslationPanelView: View {
         .onGeometryChange(for: Bool.self) { $0.size.width >= Theme.Size.translationSideBySideWidth } action: {
             isWide = $0
         }
+        .task(id: coordinator.activeEngine) { await coordinator.checkConfiguration() }
         .background(Theme.Colors.panelScrim)
         .background(GlassEffectView())
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel))
@@ -43,8 +40,18 @@ struct TranslationPanelView: View {
 
     private var header: some View {
         HStack(spacing: Theme.Spacing.md) {
-            Text("Quick Translate").font(.title3.weight(.medium))
-            if coordinator.isLoading || coordinator.isTranslating {
+            Text("Quick Translate").font(.title3.weight(.medium)).lineLimit(1)
+            engineMenu
+            if let app = coordinator.capturedAppName {
+                Text("From \(app)")
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.vertical, Theme.Spacing.xs)
+                    .background(Theme.Colors.controlSurface, in: Capsule())
+            }
+            if coordinator.isReadingSelection || coordinator.isTranslating {
                 ProgressView().controlSize(.small)
             }
             Spacer()
@@ -63,10 +70,8 @@ struct TranslationPanelView: View {
                 symbol: coordinator.isExpanded
                     ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                 action: coordinator.toggleExpanded)
-            TranslationToolButton(title: "Translation Settings", symbol: "gearshape") {
-                coordinator.showsSettings.toggle()
-            }
-            .disabled(coordinator.isLoading || coordinator.isSaving)
+            TranslationToolButton(
+                title: "Translation Settings", symbol: "gearshape", action: coordinator.openSettings)
             TranslationToolButton(title: "Keep on Top", symbol: coordinator.isPinned ? "pin.fill" : "pin") {
                 coordinator.isPinned.toggle()
             }
@@ -75,16 +80,51 @@ struct TranslationPanelView: View {
         }
     }
 
+    private var engineMenu: some View {
+        Menu {
+            ForEach(TranslationEngine.allCases) { engine in
+                Button {
+                    coordinator.selectEngine(engine)
+                } label: {
+                    let title = engineTitle(engine, model: coordinator.aiModelLabel)
+                    if engine == coordinator.activeEngine {
+                        Label(title, systemImage: "checkmark")
+                    } else {
+                        Text(title)
+                    }
+                }
+            }
+            Divider()
+            Button("Translation Settings…", action: coordinator.openSettings)
+        } label: {
+            HStack(spacing: Theme.Spacing.sm) {
+                Text(coordinator.activeEngine == .ai ? String(localized: "AI Translate") : coordinator.activeEngine.title)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.vertical, Theme.Spacing.sm)
+            .background(Theme.Colors.controlSurface, in: RoundedRectangle(cornerRadius: Theme.Radius.barControl))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(Text("Translation Engine"))
+        .accessibilityValue(Text(engineTitle(coordinator.activeEngine, model: coordinator.aiModelLabel)))
+    }
+
     private var languages: some View {
         @Bindable var coordinator = coordinator
         return HStack(spacing: Theme.Spacing.lg) {
             TranslationLanguageMenu(value: $coordinator.source, isTarget: false)
             TranslationToolButton(title: "Swap Languages", symbol: "arrow.left.arrow.right", action: coordinator.swapLanguages)
             TranslationLanguageMenu(value: $coordinator.destination, isTarget: true)
-            Button("Translate", action: coordinator.translate)
-                .buttonStyle(.modalAction(.primary, fillsWidth: false))
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(coordinator.isLoading || coordinator.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button(action: coordinator.submit) {
+                Text(coordinator.isTranslating ? "Stop" : "Translate")
+            }
+            .buttonStyle(.modalAction(.primary, fillsWidth: false))
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(!coordinator.canTranslate)
         }
     }
 
@@ -93,7 +133,7 @@ struct TranslationPanelView: View {
         return TranslationPane {
             Text("Source").font(Theme.Typography.utilityPaneTitle).foregroundStyle(Theme.Colors.textSecondary)
             if !coordinator.text.isEmpty {
-                Text(TranslationPanelView.summary(of: coordinator.text))
+                Text(Self.summary(of: coordinator.text))
                     .font(.caption).foregroundStyle(Theme.Colors.textTertiary)
                     .lineLimit(1)
             }
@@ -119,15 +159,15 @@ struct TranslationPanelView: View {
                         .allowsHitTesting(false)
                 }
                 TranslationTextEditor(
-                    text: $coordinator.text, fontSize: coordinator.textSize, onSubmit: coordinator.translate,
+                    text: $coordinator.text, fontSize: coordinator.textSize,
+                    onSubmit: { if !coordinator.isTranslating { coordinator.submit() } },
                     onHistory: coordinator.browseHistory)
             }
         }
     }
 
     private var resultPane: some View {
-        @Bindable var coordinator = coordinator
-        return TranslationPane {
+        TranslationPane {
             Text("Translation").font(Theme.Typography.utilityPaneTitle).foregroundStyle(Theme.Colors.textSecondary)
             if let progress = coordinator.progress, progress.total > 1 {
                 Text("Translating part \(min(progress.completed + 1, progress.total)) of \(progress.total)")
@@ -151,61 +191,105 @@ struct TranslationPanelView: View {
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
                 .disabled(coordinator.result == nil)
         } content: {
-            ZStack(alignment: .topLeading) {
-                if coordinator.displayedResult == nil {
-                    Text(coordinator.isTranslating
-                         ? String(localized: "Translating…") : String(localized: "Your translation appears here."))
-                        .font(.system(size: coordinator.textSize))
-                        .foregroundStyle(Theme.Colors.textTertiary)
-                        .padding(.top, Theme.Spacing.sm)
-                        .allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                if let reasoning = coordinator.reasoning {
+                    TranslationReasoningRow(reasoning: reasoning, isThinking: coordinator.isThinking)
                 }
-                TranslationResultText(
-                    paragraphs: coordinator.displayedResult?.paragraphs ?? [],
-                    bilingual: coordinator.showsBilingual, fontSize: coordinator.textSize)
+                ZStack(alignment: .topLeading) {
+                    if coordinator.displayedResult == nil {
+                        Text(coordinator.isTranslating
+                             ? String(localized: "Translating…") : String(localized: "Your translation appears here."))
+                            .font(.system(size: coordinator.textSize))
+                            .foregroundStyle(Theme.Colors.textTertiary)
+                            .padding(.top, Theme.Spacing.sm)
+                            .allowsHitTesting(false)
+                    }
+                    TranslationResultText(
+                        paragraphs: coordinator.displayedResult?.paragraphs ?? [],
+                        bilingual: coordinator.showsBilingual, fontSize: coordinator.textSize)
+                }
             }
         }
     }
 
     private var footer: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Image(systemName: "translate").foregroundStyle(Theme.Colors.primaryAction)
-            Text(providerName).foregroundStyle(Theme.Colors.textSecondary)
-            if let result = coordinator.result {
-                Text("\(result.source) → \(result.target)").font(.caption).foregroundStyle(Theme.Colors.textTertiary)
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack(spacing: Theme.Spacing.md) {
+                let engine = coordinator.displayedEngine
+                Image(systemName: engine.symbol)
+                    .foregroundStyle(Theme.Colors.primaryAction)
+                    .accessibilityHidden(true)
+                Text(engineTitle(engine, model: coordinator.displayedModelLabel, compact: true))
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .lineLimit(1)
+                if let languages = coordinator.displayedLanguages {
+                    Text("\(languages.source) → \(languages.target)")
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                if coordinator.requiresConfiguration {
+                    Button("Open Settings…", action: coordinator.openSettings)
+                        .buttonStyle(.link)
+                        .fixedSize()
+                }
+                Spacer(minLength: Theme.Spacing.sm)
+                Text("⌥↑ / ⌥↓ History · ⌘− / ⌘= Text Size")
+                    .lineLimit(1)
+                    .fixedSize()
             }
             if !coordinator.fallbackReason.isEmpty {
                 Text(coordinator.fallbackReason)
-                    .font(.caption).foregroundStyle(Theme.Colors.textTertiary)
-                    .lineLimit(1).truncationMode(.tail)
-                    .help(coordinator.fallbackReason)
+                    .lineLimit(2)
+                    .tooltip(coordinator.fallbackReason)
             }
-            if !coordinator.hasCredentials {
-                Button("Set Up Baidu…") { coordinator.showsSettings = true }
-                    .buttonStyle(.link)
-                    .font(.caption)
-            }
-            Spacer(minLength: Theme.Spacing.md)
-            Text("⌥↑ / ⌥↓ History · ⌘− / ⌘= Text Size")
-                .font(.caption).foregroundStyle(Theme.Colors.textTertiary)
-                .lineLimit(1)
         }
+        .font(.caption)
+        .foregroundStyle(Theme.Colors.textTertiary)
     }
 
-    private var providerName: String {
-        let provider = coordinator.result?.provider ?? (coordinator.hasCredentials ? .baidu : .apple)
-        return provider == .apple ? String(localized: "Apple Translation") : String(localized: "Baidu Translate")
+    private func engineTitle(_ engine: TranslationEngine, model: String?, compact: Bool = false) -> String {
+        guard engine == .ai, let model else { return engine.title }
+        let title = compact ? String(localized: "AI") : engine.title
+        return title + " · " + model
     }
 
     static func summary(of text: String) -> String {
         let characters = text.count
         let paragraphs = text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }.count
-        let parts = text.utf8.count > TranslationChunks.requestLimit ? TranslationChunks.split(text).count : 1
-        let base = String(localized: "\(characters) characters · \(paragraphs) paragraphs")
-        guard text.utf8.count <= TranslationChunks.totalLimit else {
-            return base + " · " + String(localized: "Too long for Baidu, uses Apple Translation")
+        return String(localized: "\(characters) characters · \(paragraphs) paragraphs")
+    }
+}
+
+private struct TranslationReasoningRow: View {
+    let reasoning: String
+    let isThinking: Bool
+
+    @State private var expanded = false
+
+    var body: some View {
+        let title = isThinking ? String(localized: "Thinking…") : String(localized: "Thought")
+        Group {
+            if reasoning.isEmpty {
+                Label(title, systemImage: "sparkles")
+            } else {
+                DisclosureGroup(isExpanded: $expanded) {
+                    ScrollView {
+                        Text(reasoning)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: Theme.Size.editorTextHeight / 2)
+                    .scrollBounceBehavior(.basedOnSize)
+                } label: {
+                    Text(title)
+                }
+            }
         }
-        return parts > 1 ? base + " · " + String(localized: "Sent in \(parts) parts") : base
+        .font(.caption)
+        .foregroundStyle(Theme.Colors.textSecondary)
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, Theme.Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Colors.controlSurface, in: RoundedRectangle(cornerRadius: Theme.Radius.barControl))
     }
 }
 

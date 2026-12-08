@@ -46,13 +46,20 @@ struct SettingsFileTest {
             SettingsFileKey.sections == [
                 "general", "appearance", "hyperKey", "calculator", "search", "applications",
                 "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai",
-                "quickActions", "dictation", "fileSearch", "notes", "pomodoro", "snippets", "navigation",
-                "windowManagement", "clipboard", "emoji", "calendar", "extensions"
+                "quickActions", "translation", "dictation", "fileSearch", "notes", "pomodoro", "snippets", "navigation",
+                "windowManagement", "clipboard", "emoji", "calendar", "extensions", "remoteSync"
+            ])
+
+        check(
+            "Translation mirrors its preferences and command",
+            Set(SettingsFileKey.allCases.filter { $0.section == "translation" }) == [
+                .translationCommands, .translationDefaultEngine, .translationModel,
+                .translationFallbackToTraditional, .translationSystemPrompt, .translationUserPrompt
             ])
 
         // A file that could switch one of these on would grant what only the app may ask for.
         let grantPaths = [
-            "snippets.enabled", "extensions.enabled", "calendar.enabled",
+            "remoteSync.enabled", "remoteSync.token", "snippets.enabled", "extensions.enabled", "calendar.enabled",
             "calendar.autoJoinMeetings", "calendar.cameraPreview", "quickActions.enabled",
             "ai.mcpEnabled", "mcp.enabled", "clipboard.textSearchEnabled", "dictation.enabled"
         ]

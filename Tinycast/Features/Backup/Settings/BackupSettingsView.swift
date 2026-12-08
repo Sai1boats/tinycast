@@ -47,6 +47,7 @@ struct BackupSettingsView: View {
 
     var body: some View {
         Form {
+            RemoteSyncSettingsView()
             Section {
                 LabeledContent {
                     if exporting {

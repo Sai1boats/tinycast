@@ -137,13 +137,18 @@ struct NotesRepository: Sendable {
     }
 
     @discardableResult
-    func save(id: NoteID, source: String, expectedRevision: Data? = nil) throws(Failure) -> Data {
+    func save(id: NoteID, source: String, expectedRevision: Data? = nil, createOnly: Bool = false) throws(Failure) -> Data {
         let candidate = fileURL(for: id)
         return try mappedError(at: candidate) {
             let url = try validatedFileURL(candidate)
             let data = Data(source.utf8)
             try NoteFileAccess.coordinatedWrite(at: url, options: .forReplacing) { coordinatedURL in
                 let target = try validatedFileURL(coordinatedURL)
+                try Task.checkCancellation()
+                if createOnly {
+                    try NoteFileAccess.writeNewFileAtomically(data, to: target)
+                    return
+                }
                 if let expectedRevision {
                     let disk = try Data(contentsOf: target)
                     if Data(SHA256.hash(data: disk)) != expectedRevision, disk != data {
@@ -176,12 +181,21 @@ struct NotesRepository: Sendable {
         }
     }
 
-    func trash(id: NoteID) throws(Failure) {
+    func trash(id: NoteID, expectedRevision: Data? = nil) throws(Failure) {
         let candidate = fileURL(for: id)
         try mappedError(at: candidate) {
             let url = try validatedFileURL(candidate)
             try NoteFileAccess.coordinatedWrite(at: url, options: .forDeleting) { coordinatedURL in
-                try trashOperation(try validatedFileURL(coordinatedURL))
+                let target = try validatedFileURL(coordinatedURL)
+                try Task.checkCancellation()
+                if let expectedRevision {
+                    let data = try Data(contentsOf: target)
+                    guard Data(SHA256.hash(data: data)) == expectedRevision else {
+                        guard let text = String(bytes: data, encoding: .utf8) else { throw Failure.unreadable(target) }
+                        throw Failure.conflict(diskSource: text)
+                    }
+                }
+                try trashOperation(target)
             }
         }
     }
@@ -247,7 +261,8 @@ struct NotesRepository: Sendable {
         let standardized = candidate.standardizedFileURL
         let resolved = standardized.resolvingSymlinksInPath()
         let expectedParent = notesDirectory.standardizedFileURL.resolvingSymlinksInPath()
-        guard resolved.deletingLastPathComponent().path == expectedParent.path,
+        guard !((try? standardized.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) ?? false),
+            resolved.deletingLastPathComponent().path == expectedParent.path,
             standardized.lastPathComponent == candidate.lastPathComponent,
             standardized.pathExtension.caseInsensitiveCompare("md") == .orderedSame
         else { throw Failure.invalidLocation(candidate) }

@@ -54,6 +54,11 @@ struct SettingsBackup: Codable {
         var fileSearchIgnorePatterns: [String]?
         var fileSearchRemovedDefaultPatterns: [String]?
         var fileSearchShowInLauncher: Bool?
+        var remoteSyncServerURL: String?
+        var remoteSyncDeviceName: String?
+        var remoteSyncPinnedCertSHA256: String?
+        var remoteSyncNotes: Bool?
+        var remoteSyncTodos: Bool?
         var notesEnabled: Bool?
         var notesRendersMarkdown: Bool?
         var notesShowsFormattingBar: Bool?
@@ -175,6 +180,11 @@ extension SettingsBackup {
             fileSearchIgnorePatterns: s.fileSearchIgnorePatterns,
             fileSearchRemovedDefaultPatterns: s.fileSearchRemovedDefaultPatterns,
             fileSearchShowInLauncher: s.fileSearchShowInLauncher,
+            remoteSyncServerURL: s.remoteSyncServerURL,
+            remoteSyncDeviceName: s.remoteSyncDeviceName,
+            remoteSyncPinnedCertSHA256: s.remoteSyncPinnedCertSHA256,
+            remoteSyncNotes: s.remoteSyncNotes,
+            remoteSyncTodos: s.remoteSyncTodos,
             notesEnabled: s.notesEnabled,
             notesRendersMarkdown: s.notesRendersMarkdown,
             notesShowsFormattingBar: s.notesShowsFormattingBar,
@@ -449,6 +459,26 @@ extension SettingsBackup {
         }
         if let flag = s.fileSearchShowInLauncher {
             settings.fileSearchShowInLauncher = flag
+            count += 1
+        }
+        if let value = s.remoteSyncServerURL {
+            settings.remoteSyncServerURL = value
+            count += 1
+        }
+        if let value = s.remoteSyncDeviceName {
+            settings.remoteSyncDeviceName = value
+            count += 1
+        }
+        if let value = s.remoteSyncPinnedCertSHA256 {
+            settings.remoteSyncPinnedCertSHA256 = value
+            count += 1
+        }
+        if let value = s.remoteSyncNotes {
+            settings.remoteSyncNotes = value
+            count += 1
+        }
+        if let value = s.remoteSyncTodos {
+            settings.remoteSyncTodos = value
             count += 1
         }
         if let flag = s.notesEnabled {
