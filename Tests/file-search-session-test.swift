@@ -72,6 +72,7 @@ struct FileSearchSessionTests {
         await blankScreenOpensOnKeptRecents()
         await recentRefreshLeavesTheOpenListAlone()
         await blankQueryLoadsRecents()
+        await exactRootWorksWithoutASnapshot()
         await filterChangeRerunsTheQuery()
         await rootResultsMatchTheirQuery()
 
@@ -93,6 +94,18 @@ struct FileSearchSessionTests {
         expect(session.results(matching: "invoice").isEmpty, "filtered results do not leak into root")
         session.cancel()
         expect(session.results(matching: "invoice").isEmpty, "closing clears root matches")
+    }
+
+    static func exactRootWorksWithoutASnapshot() async {
+        let index = FileIndex()
+        let policy = FileSearchPolicy(
+            scopes: [], ignorePatterns: [], includesHiddenFiles: false,
+            homeDirectory: URL(filePath: "/"))
+        index.replace(with: nil, policy: policy)
+        let session = FileSearchSession(index: index)
+        session.search("/")
+        await waitUntil { session.state == .ready }
+        expect(session.results.map(\.id) == ["/"], "a root search publishes the folder without a snapshot")
     }
 
     static func coalescesQueuedQueries() async {
