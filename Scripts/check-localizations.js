@@ -95,9 +95,7 @@ for (const file of CATALOGS) {
       : specifiers(source?.stringUnit?.value ?? key, source?.substitutions);
     const isPlural = source && pluralCases(source).length > 0;
 
-    for (const [language, required] of Object.entries(entry.comment === "Fork-specific interface; English and Simplified Chinese."
-      ? { en: ["one", "other"], "zh-Hans": ["other"] }
-      : { en: ["one", "other"], ...LANGUAGES })) {
+    for (const [language, required] of Object.entries({ en: ["one", "other"], ...LANGUAGES })) {
       const localization = entry.localizations?.[language];
       if (language === "en" && !localization) continue;
       if (!localization) {
