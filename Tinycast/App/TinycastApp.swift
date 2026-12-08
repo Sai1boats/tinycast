@@ -73,7 +73,7 @@ struct TinycastApp: App {
             Button("About \(appName)") { AppCore.shared.settingsCoordinator.showAbout() }
         }
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { AppCore.shared.settingsCoordinator.showSettings() }
+            Button("Settings…") { AppCore.shared.launcherCoordinator.runCommand(.settings) }
                 .keyboardShortcut(",")
         }
         CommandGroup(replacing: .appTermination) {
