@@ -364,11 +364,9 @@ struct RootPaletteView: View {
                 .background {
                     Color.clear.glassEffect(isCollapsed ? .regular : .identity, in: .capsule)
                 }
-                // Behind the scrim, so it dims the rim too; identity, not removed, while compact.
+                // A square glass edge lets the outer clip cut a crisp corner.
                 .background {
-                    Color.clear.glassEffect(
-                        isCollapsed ? .identity : .regular,
-                        in: RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous))
+                    Color.clear.glassEffect(isCollapsed ? .identity : .regular, in: Rectangle())
                 }
                 .overlay {
                     Theme.Colors.dialogDimming
