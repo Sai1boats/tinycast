@@ -35,6 +35,7 @@ enum SettingsBackupCoverage {
         "fileSearchIgnorePatterns": .fileSearchIgnorePatterns,
         "fileSearchRemovedDefaultPatterns": .fileSearchRemovedDefaultPatterns,
         "fileSearchShowInLauncher": .fileSearchShowInLauncher,
+        "fileSearchIncludesHiddenFiles": .fileSearchIncludesHiddenFiles,
         "remoteSyncServerURL": .remoteSyncServerURL,
         "remoteSyncDeviceName": .remoteSyncDeviceName,
         "remoteSyncPinnedCertSHA256": .remoteSyncPinnedCertSHA256,

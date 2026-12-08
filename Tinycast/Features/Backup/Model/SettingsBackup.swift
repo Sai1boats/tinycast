@@ -54,6 +54,7 @@ struct SettingsBackup: Codable {
         var fileSearchIgnorePatterns: [String]?
         var fileSearchRemovedDefaultPatterns: [String]?
         var fileSearchShowInLauncher: Bool?
+        var fileSearchIncludesHiddenFiles: Bool?
         var remoteSyncServerURL: String?
         var remoteSyncDeviceName: String?
         var remoteSyncPinnedCertSHA256: String?
@@ -183,6 +184,7 @@ extension SettingsBackup {
             fileSearchIgnorePatterns: s.fileSearchIgnorePatterns,
             fileSearchRemovedDefaultPatterns: s.fileSearchRemovedDefaultPatterns,
             fileSearchShowInLauncher: s.fileSearchShowInLauncher,
+            fileSearchIncludesHiddenFiles: s.fileSearchIncludesHiddenFiles,
             remoteSyncServerURL: s.remoteSyncServerURL,
             remoteSyncDeviceName: s.remoteSyncDeviceName,
             remoteSyncPinnedCertSHA256: s.remoteSyncPinnedCertSHA256,
@@ -465,6 +467,10 @@ extension SettingsBackup {
         }
         if let flag = s.fileSearchShowInLauncher {
             settings.fileSearchShowInLauncher = flag
+            count += 1
+        }
+        if let flag = s.fileSearchIncludesHiddenFiles {
+            settings.fileSearchIncludesHiddenFiles = flag
             count += 1
         }
         if let value = s.remoteSyncServerURL {
