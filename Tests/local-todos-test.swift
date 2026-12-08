@@ -4,7 +4,7 @@ import SwiftUI
 @main @MainActor
 struct LocalTodosTest {
     static func main() async throws {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let repository = TodoRepository(url: directory.appending(path: "todos.json"))

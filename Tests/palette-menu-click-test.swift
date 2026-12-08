@@ -62,7 +62,7 @@ struct PaletteMenuClickTests {
     }
 
     static func main() {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         let state = PaletteState()
         let panel = PalettePanel(rootView: Color.clear)
         panel.paletteState = state

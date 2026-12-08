@@ -6,7 +6,7 @@ import Vision
 @main @MainActor
 struct QRCodeUITests {
     static func main() async throws {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = QRCodeHistoryStore(fileURL: directory.appendingPathComponent("history.json"))

@@ -30,7 +30,7 @@ struct ExtensionSignInTests {
     }
 
     static func main() async {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         await failedStart()
         await browserCompletion()
         await cancellationBeforeStart()

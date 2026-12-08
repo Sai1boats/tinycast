@@ -9,7 +9,7 @@ struct NotesEditorTests {
     private static var failures = 0
 
     static func main() async {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         testLiteralEditingAndNativeCommands(rendersMarkdown: false)
         testLiteralEditingAndNativeCommands(rendersMarkdown: true)
         testUndoAndRedoShortcuts(rendersMarkdown: false)

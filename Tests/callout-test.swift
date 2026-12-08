@@ -171,7 +171,7 @@ struct CalloutPlacementTests {
     }
 
     static func localizedInstructions() {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         let url = URL(fileURLWithPath: "Tinycast/Resources/Localizable.xcstrings")
         guard let data = try? Data(contentsOf: url),
             let catalog = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

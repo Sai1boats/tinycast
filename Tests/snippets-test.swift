@@ -10,7 +10,7 @@ struct SnippetsTests {
 
     static func main() async throws {
         // The in-process delivery tier drives a real text view, which needs AppKit awake.
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         testIdentityAndRevision()
         testEditorSession()
         testRaycastImport()

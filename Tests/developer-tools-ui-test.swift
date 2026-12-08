@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 struct DeveloperToolsUITests {
     static func main() async throws {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         let core = AppCore()
         let coordinator = UtilityCoordinator(core: core, rates: CurrencyRateStore())
         let tools = UtilityTool.allCases

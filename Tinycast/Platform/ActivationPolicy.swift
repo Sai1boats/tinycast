@@ -4,12 +4,22 @@ import AppKit
 @MainActor
 final class ActivationPolicy {
     private var openWindows: Set<ObjectIdentifier> = []
+    private let setPolicy: (NSApplication.ActivationPolicy) -> Void
+
+    init(
+        setPolicy: @escaping (NSApplication.ActivationPolicy) -> Void = { policy in
+            guard NSApp.activationPolicy() != .prohibited else { return }
+            _ = NSApp.setActivationPolicy(policy)
+        }
+    ) {
+        self.setPolicy = setPolicy
+    }
 
     var hasOpenWindows: Bool { !openWindows.isEmpty }
 
     /// Before the window exists: one built first joins a fullscreen Space its menus never reach.
     func windowWillOpen() {
-        NSApp.setActivationPolicy(.regular)
+        setPolicy(.regular)
     }
 
     func windowDidOpen(_ window: NSWindow) {
@@ -18,7 +28,7 @@ final class ActivationPolicy {
 
     func windowDidClose(_ window: NSWindow) {
         openWindows.remove(ObjectIdentifier(window))
-        if openWindows.isEmpty { NSApp.setActivationPolicy(.accessory) }
+        if openWindows.isEmpty { setPolicy(.accessory) }
     }
 
     /// Each close reports back through `windowDidClose`, which drops the Dock icon after the last.

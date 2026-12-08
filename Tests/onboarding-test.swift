@@ -19,7 +19,8 @@ struct OnboardingTests {
                 print("FAIL: introduction becomes key")
                 exit(1)
             }
-            guard NSApp.activationPolicy() == .accessory,
+            guard core.appliedPolicy == .accessory,
+                NSApp.activationPolicy() == .accessory,
                 !core.activationPolicy.hasOpenWindows
             else {
                 print("FAIL: introduction does not register Dock ownership")
@@ -42,19 +43,19 @@ struct OnboardingTests {
                 title: "Settings", contentSize: CGSize(width: 400, height: 300),
                 activation: core.activationPolicy)
             settings.show { Text("Settings fixture") }
-            guard NSApp.activationPolicy() == .regular, core.activationPolicy.hasOpenWindows else {
+            guard core.appliedPolicy == .regular, core.activationPolicy.hasOpenWindows else {
                 print("FAIL: ordinary windows still register Dock ownership")
                 exit(1)
             }
             onboarding.showOnboarding()
             onboarding.finishOnboarding()
-            guard NSApp.activationPolicy() == .regular, core.activationPolicy.hasOpenWindows else {
+            guard core.appliedPolicy == .regular, core.activationPolicy.hasOpenWindows else {
                 print("FAIL: introduction leaves another window's Dock ownership intact")
                 exit(1)
             }
             core.paletteCoordinator.panel.close()
             settings.close()
-            guard NSApp.activationPolicy() == .accessory, !core.activationPolicy.hasOpenWindows else {
+            guard core.appliedPolicy == .accessory, !core.activationPolicy.hasOpenWindows else {
                 print("FAIL: closing the last ordinary window restores accessory mode")
                 exit(1)
             }
@@ -68,7 +69,10 @@ struct OnboardingTests {
 @MainActor
 @Observable
 final class AppCore {
-    let activationPolicy = ActivationPolicy()
+    var appliedPolicy: NSApplication.ActivationPolicy = .accessory
+    @ObservationIgnored lazy var activationPolicy = ActivationPolicy { [weak self] in
+        self?.appliedPolicy = $0
+    }
     let settings = AppSettings()
     let hotKeys = HotKeyManager()
     let paletteCoordinator = PaletteCoordinator()

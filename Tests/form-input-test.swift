@@ -14,7 +14,7 @@ struct FormInputTests {
     }
 
     static func main() {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         testSingleLine()
         testCapAlignment()
         testTextArea()

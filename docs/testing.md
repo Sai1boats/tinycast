@@ -96,7 +96,11 @@ the pure-layer boundary real: a harness that stops *compiling* means AppKit or S
 assertion, and it is the more important one.
 
 A harness also runs in your own login session against the real system, with no sandbox and no fixture
-world, so it must never mutate state the machine shares with the apps you use. `NSPasteboard.general`
+world, so it must never mutate state the machine shares with the apps you use. Any harness that
+touches `NSApplication.shared` or `NSApp` must set `setActivationPolicy(.prohibited)` (or
+`.accessory` with an injected `ActivationPolicy` closure when focus checks need an active key window)
+so bare CLI binaries never strand ghost `exec` icons in the macOS Dock; `Scripts/lint.sh` enforces
+this through `Scripts/check-test-activation.js`. `NSPasteboard.general`
 is the trap: a running Tinycast records every write to it as a genuine copy, so a fixture left there
 lands in clipboard history looking like something the user copied. `notes-editor-test` seeded one on
 every run from #232 onward by calling the native `copy:`/`cut:`/`paste:` actions; it now drives the

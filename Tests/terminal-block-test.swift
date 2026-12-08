@@ -4,7 +4,7 @@ import AppKit
 struct TerminalBlockTests {
     @MainActor
     static func main() throws {
-        _ = NSApplication.shared
+        NSApplication.shared.setActivationPolicy(.prohibited)
         for scale in [1, 2] {
             try verify(scale: scale)
         }

@@ -23,5 +23,9 @@ fi
 if ! node Scripts/check-localizations.js; then
     exit 1
 fi
+# A bare CLI harness that enters .regular strands ghost `exec` icons in the macOS Dock.
+if ! node Scripts/check-test-activation.js; then
+    exit 1
+fi
 
 echo "✓ lint-clean"
