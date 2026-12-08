@@ -152,7 +152,8 @@ run app-installation-test  $L/SearchRelevance.swift $L/ScriptRomanization.swift 
                            Tinycast/Platform/SystemLanguages.swift \
                            Tinycast/Platform/Images/FileIconStamp.swift Tinycast/Platform/Memo.swift \
                            Tinycast/Platform/Signposts.swift Tinycast/Platform/NotificationToken.swift \
-                           Tinycast/Platform/LocalizedResource.swift
+                           Tinycast/Platform/LocalizedResource.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run launcher-file-test     $L/LauncherFileFormat.swift \
                            Tinycast/Features/Settings/Model/SettingsFileJSON.swift
 run launcher-settings-file-test \
@@ -221,6 +222,8 @@ todo_sources=(
     Tinycast/Platform/ActivationPolicy.swift
     Tinycast/Platform/Appearance.swift
     Tinycast/DesignSystem/Theme.swift
+    Tinycast/DesignSystem/IconTint.swift
+    Tinycast/Platform/Images/SystemIconTheme.swift
     Tinycast/DesignSystem/Interaction/Motion.swift
 )
 run local-todos-test "${todo_sources[@]}"
@@ -259,6 +262,8 @@ run clipboard-test         Tinycast/Features/Clipboard/Model/ClipboardStore.swif
                            Tinycast/Features/Clipboard/Model/ColorSpaces.swift
 run clipboard-coordinator-test Tinycast/Features/Clipboard/UI/ClipboardCoordinator.swift \
                            Tinycast/Palette/PaletteQuickLookController.swift \
+                           Tinycast/Platform/NotificationToken.swift Tinycast/Platform/WindowLevel.swift \
+                           Tinycast/Platform/ASCIIKeyboardLayout.swift \
                            Tinycast/Features/Clipboard/Model/*.swift Tinycast/Platform/QuickLookPolicy.swift \
                            Tinycast/Platform/Images/ImageDerivative.swift \
                            Tinycast/Palette/PaletteState.swift Tinycast/Palette/PaletteMode.swift \
@@ -652,7 +657,8 @@ run quicklink-coordinator-test Tinycast/Features/Quicklinks/Model/Quicklink.swif
                            Tinycast/Features/Quicklinks/UI/QuicklinkEditorSession.swift \
                            Tinycast/Features/Quicklinks/UI/QuicklinkArgumentsAccessory.swift \
                            Tinycast/Features/Snippets/Model/Snippet.swift \
-                           Tinycast/Features/Snippets/Model/SnippetTemplateEngine.swift
+                           Tinycast/Features/Snippets/Model/SnippetTemplateEngine.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run slow snippets-test     Tinycast/Platform/NotificationToken.swift \
                            Tinycast/Platform/HealthTicker.swift \
                            Tinycast/Platform/AccessibilityText.swift \

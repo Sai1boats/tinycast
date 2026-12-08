@@ -273,7 +273,9 @@ match the visible row order**, including the card at index 0 when present — th
 for every compact↔expanded resize, so only the height changes and the top edge never drifts. The
 anchor is dropped on hide, so the next summon re-resolves for wherever the user is then.
 The compact window adds a four-point transparent drawing margin for the native glass rim.
-Its content remains at the same anchor; dragging and snapping convert back to that visible anchor.
+Its content remains at the same anchor. Dragging and snapping convert back to that visible anchor.
+Reopening a restored blank launcher starts at the bar in Compact mode. Its optional favorites strip
+shows the first five entries in launcher order and offers an overflow button for the full list.
 
 All of the arithmetic lives in `PalettePlacement`, which is CoreGraphics-only and takes every screen
 fact as a parameter, so `palette-placement-test` drives the shipped rules rather than a copy of them.

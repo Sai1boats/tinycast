@@ -705,6 +705,7 @@ final class AppCore {
         snippetListener.stop()
         snippetsStore.stop()
         aiChats.reset()
+        planUsageCoordinator.stop()
         chatGPTSubscription.stop()
         mcpOAuth.stop()
         mcp.stop()

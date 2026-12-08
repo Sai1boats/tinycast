@@ -224,42 +224,6 @@ struct RootPaletteView: View {
             })
     }
 
-    private var appMenuContent: PopoverMenuContent {
-        let appName = Bundle.main.appDisplayName
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let title = version.map { "\(appName) v\($0)" } ?? appName
-        return PopoverMenuContent(
-            header: title,
-            items: [
-                PopoverMenuItem(
-                    title: String(localized: "Changelog"),
-                    systemImage: "clock.arrow.trianglehead.2.counterclockwise.rotate.90"
-                ) {
-                    if let url = URL(string: "https://tinycast.dev/changelog/") {
-                        openURL(url)
-                    }
-                },
-                PopoverMenuItem(title: String(localized: "About Tinycast"), systemImage: "info.circle") {
-                    core.settingsCoordinator.showAbout()
-                },
-                PopoverMenuItem(title: String(localized: "Support Tinycast"), systemImage: "heart") {
-                    core.supportCoordinator.showSupport()
-                },
-                PopoverMenuItem(
-                    title: String(localized: "Settings"), systemImage: "gearshape", shortcut: "⌘,"
-                ) {
-                    core.settingsCoordinator.showSettings()
-                },
-                PopoverMenuItem(
-                    title: String(localized: "Quit \(appName)"),
-                    systemImage: "rectangle.portrait.and.arrow.right",
-                    isDestructive: true
-                ) {
-                    NSApp.terminate(nil)
-                }
-            ])
-    }
-
     /// The one source every menu path addresses rows through, so none can disagree.
     private var menuContent: PaletteMenuContent? {
         switch openMenu {
@@ -362,12 +326,18 @@ struct RootPaletteView: View {
                 // The window's frame is the size source, so the glass and clip stay matched.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background {
-                    if isCollapsed { Capsule().fill(Theme.Colors.panelScrim) }
-                    else { Theme.Colors.panelScrim }
+                    if isCollapsed {
+                        Capsule().fill(Theme.Colors.panelScrim)
+                    } else {
+                        Theme.Colors.panelScrim
+                    }
                 }
                 .background {
-                    if Theme.glassCastsShadow { compactGlass.clipShape(Capsule()) }
-                    else { compactGlass }
+                    if Theme.glassCastsShadow {
+                        compactGlass.clipShape(Capsule())
+                    } else {
+                        compactGlass
+                    }
                 }
                 // A square glass edge lets the outer clip cut a crisp corner.
                 .background {

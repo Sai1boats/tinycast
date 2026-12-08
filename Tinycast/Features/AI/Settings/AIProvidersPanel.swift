@@ -192,7 +192,7 @@ struct AIProvidersPanel: View {
                 // A borderless button hits only its glyph's bounds, and a minus is a hairline.
                 Image(systemName: "minus")
                     .frame(
-                        width: Theme.Size.settingsRowButton, height: Theme.Size.settingsRowButton
+                        width: Theme.Size.barButtonHeight, height: Theme.Size.barButtonHeight
                     )
                     .contentShape(Rectangle())
             }

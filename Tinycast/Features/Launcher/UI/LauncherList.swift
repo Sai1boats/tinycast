@@ -117,7 +117,7 @@ struct LauncherList: View {
         if let recentItems {
             return [.header(String(localized: "Recently Used"))] + recentItems.map {
                 switch $0 {
-                case .entry(let entry, _): .app(entry, slot: nil)
+                case .entry(let entry, _): .app(entry)
                 case .calculation(let entry): .calculation(entry)
                 }
             }

@@ -76,14 +76,14 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .commands, .navigation: return .graphite
         case .permissions, .quicklinks, .fileSearch: return .blue
         case .applications, .backup: return .cyan
-        case .windowManagement: return .mint
+        case .windowManagement, .translation: return .mint
         case .extensions: return .green
         case .notes: return .yellow
         case .systemActions, .emoji: return .orange
         case .calendar, .pomodoro: return .red
         case .appleShortcuts, .dictation: return .pink
         case .ai: return .purple
-        case .clipboard, .quickActions, .translation: return .indigo
+        case .clipboard, .quickActions: return .indigo
         case .snippets: return .brown
         }
     }

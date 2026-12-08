@@ -121,6 +121,8 @@ Where a number has a special case, the case is a word:
 | Key | Values |
 | --- | --- |
 | `general.language` | `"en"`, `"de"`, `"es"`, `"fr"`, `"ja"`, `"ko"`, `"pt"`, `"ru"`, `"zh-Hans"` |
+| `appearance.iconStyle` | `"system"`, `"colorful"` |
+| `snippets.defaultAction` | `"paste"`, `"copy"` |
 | `clipboard.retentionDays` | 1, 7, 30, 90, 180, 365, `"forever"` |
 | `ai.retentionDays` | 7, 30, 90, `"forever"` |
 | `ai.newChatAfterMinutes` | 2, 5, 10, 30, `"never"` |
@@ -133,6 +135,10 @@ Where a number has a special case, the case is a word:
 | `calendar.hideCurrentEventAfterMinutes` | `"never"`, 0 (as it starts), 5, 10, 30 |
 | `windowManagement.gap` | 0 to 64 |
 | `snippets.folder`, `notes.folder` | an absolute or `~/` path, or `null` for Application Support |
+
+The `ai.usageMenuBar` and `ai.usageAlerts` switches control AI plan usage. The
+`fileSearch.includesHiddenFiles` switch changes what the index includes. The
+`windowManagement.wrapDisplays` and `windowManagement.keepProportions` switches configure display moves.
 
 Quick Translate uses `translation.defaultEngine` (`ai`, `baidu` or `apple`),
 `translation.fallbackToTraditional`, `translation.systemPrompt` and `translation.userPrompt`.

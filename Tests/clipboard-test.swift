@@ -63,7 +63,6 @@ struct ClipboardTests {
         }
     }
 
-
     static func retiredImageCapturesStayRetired() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("clipboard-capture-test-\(UUID().uuidString)")

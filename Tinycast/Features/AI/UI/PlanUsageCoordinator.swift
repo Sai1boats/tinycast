@@ -56,18 +56,22 @@ final class PlanUsageCoordinator {
 
     func applyEnabled() {
         guard settings.aiEnabled, aiSettings.usageMenuBarEnabled else {
-            guard let menuBar else { return }
-            trackingGeneration += 1
-            menuBar.remove()
-            self.menuBar = nil
-            trackedProviders = nil
-            monitor.stop()
+            stop()
             return
         }
         guard menuBar == nil else { return }
         monitor.start()
         menuBar = PlanUsageMenuBarController(coordinator: self)
         trackProviders(generation: trackingGeneration)
+    }
+
+    func stop() {
+        guard let menuBar else { return }
+        trackingGeneration += 1
+        menuBar.remove()
+        self.menuBar = nil
+        trackedProviders = nil
+        monitor.stop()
     }
 
     func setPin(_ pin: PlanUsagePin) {

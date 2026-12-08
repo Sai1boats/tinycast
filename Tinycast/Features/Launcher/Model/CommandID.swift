@@ -222,7 +222,7 @@ enum CommandID: String, CaseIterable, Sendable {
     var tint: IconTint {
         switch self {
         case .quickAI, .aiChat: return .purple
-        case .quickTranslate: return .indigo
+        case .quickTranslate: return .mint
         case .localTodos: return .mint
         case .showPomodoro, .startPomodoro: return .red
         case .qrCode, .jsonTools, .timestampConverter, .currencyConverter, .urlCodec, .base64,
