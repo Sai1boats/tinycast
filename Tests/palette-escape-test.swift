@@ -30,11 +30,12 @@ struct PaletteEscapeTests {
     static func resolve(
         menuOpen: Bool = false, menuQuery: String = "", argumentFocused: Bool = false,
         query: String = "", mode: PaletteMode = .launcher, canGoBack: Bool = false,
-        behavior: EscapeKeyBehavior = .navigateBackOrClose
+        behavior: EscapeKeyBehavior = .navigateBackOrClose, compactRootExpanded: Bool = false
     ) -> PaletteEscapeAction {
         PaletteEscapeAction.resolve(
             menuOpen: menuOpen, menuQuery: menuQuery, argumentFocused: argumentFocused,
-            query: query, mode: mode, canGoBack: canGoBack, behavior: behavior)
+            query: query, mode: mode, canGoBack: canGoBack, behavior: behavior,
+            compactRootExpanded: compactRootExpanded)
     }
 
     static func main() {
@@ -62,6 +63,15 @@ struct PaletteEscapeTests {
             resolve(),
             .hidePalette,
             "an empty launcher query hides the palette")
+        for behavior in EscapeKeyBehavior.allCases {
+            for query in ["", "notes"] {
+                expect(
+                    resolve(query: query, behavior: behavior, compactRootExpanded: true),
+                    .collapsePalette,
+                    "Escape clears and collapses the expanded compact root under either preference")
+            }
+            expect(resolve(behavior: behavior), .hidePalette, "Escape closes the collapsed compact bar")
+        }
         // The surface where the field is not a search field: a chat draft.
         expect(
             resolve(query: "why is the sky", mode: .ai),

@@ -6,6 +6,7 @@ enum PaletteEscapeAction: Equatable {
     case closeMenu
     case leaveArgumentField
     case clearQuery
+    case collapsePalette
     case exitExtensionScreen
     case goBack
     case hidePalette
@@ -17,6 +18,8 @@ enum PaletteEscapeAction: Equatable {
         if menuOpen { return menu(query: menuQuery) }
         // An argument field is a step deeper than the query, so it is left before anything clears.
         if argumentFocused { return .leaveArgumentField }
+        // The bar is compact mode's resting state, so returning to it also empties the field.
+        if compactRootExpanded { return .collapsePalette }
         if !query.isEmpty { return .clearQuery }
         guard behavior == .navigateBackOrClose else { return .hidePalette }
         // An extension pops its own navigation stack before the command is left.

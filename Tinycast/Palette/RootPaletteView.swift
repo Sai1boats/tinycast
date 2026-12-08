@@ -609,6 +609,9 @@ struct RootPaletteView: View {
                     core.extensionCoordinator.exitExtensionScreen()
                 case .goBack:
                     goBack()
+                case .collapsePalette:
+                    vm.query = ""
+                    vm.forceExpanded = false
                 case .hidePalette:
                     core.paletteCoordinator.hidePalette()
                     if settings.escapeKeyBehavior == .closeAndPopToRoot {
