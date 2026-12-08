@@ -685,8 +685,8 @@ alike.
   `.symbolEffect(.variableColor)`, never a `ProgressView`**: AppKit draws that one itself and ignores
   every tint given to it, so a blue spinner is only reachable as a symbol. Progress has no natural
   dwell, so it is shown with `dwells: false` and stays up until something replaces it or
-  `HUDPresenter.dismiss()` runs — the caller owns that, and `QuickActionCoordinator.produce` pairs the
-  two with a `defer` so a throw or a cancellation cannot strand it.
+  `MessageHUDController.dismissProgress()` runs. `QuickActionCoordinator.produce` pairs show and dismiss
+  with `defer`. Dismissal applies only while that progress presentation still owns the shared panel.
 - **`RoomHUDController`'s pill** shows through the message pill's presenter, so it takes the same
   capsule, anchor and dwell, and either pill replaces the other. It leads with the room's door glyph
   in `Color.primary`, then its name and up to six app icons at `menuIcon` size. It names a subject

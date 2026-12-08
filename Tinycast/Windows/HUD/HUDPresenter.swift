@@ -14,6 +14,7 @@ final class HUDPresenter {
     private let screen: () -> NSScreen?
     private var panel: HUDPanel?
     private var dismissal: Task<Void, Never>?
+    private(set) var presentation = 0
 
     init(anchor: Anchor, dwell: TimeInterval, screen: @escaping () -> NSScreen?) {
         self.anchor = anchor
@@ -23,6 +24,7 @@ final class HUDPresenter {
 
     /// A nil `size` lets SwiftUI measure; progress has no dwell, so it waits to be replaced.
     func show(_ view: some View, size: CGSize? = nil, dwells: Bool = true, interactive: Bool = false) {
+        presentation &+= 1
         let panel = panel ?? make(acceptsMouseEvents: interactive)
         panel.ignoresMouseEvents = !interactive
         let host = NSHostingView(rootView: view.motionScope())

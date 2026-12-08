@@ -1216,7 +1216,7 @@ final class AppCore {
     }
 
     func hideProgress() {
-        messageHUD.dismiss()
+        messageHUD.dismissProgress()
     }
 
     func pickVolume(current: Float32) async -> Float32? {

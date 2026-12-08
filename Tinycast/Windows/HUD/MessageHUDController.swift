@@ -5,6 +5,7 @@ import SwiftUI
 final class MessageHUDController {
     private let presenter: HUDPresenter
     private let settings: AppSettings
+    private var progressPresentation: Int?
 
     init(settings: AppSettings, presenter: HUDPresenter) {
         self.settings = settings
@@ -23,9 +24,12 @@ final class MessageHUDController {
                 .environment(\.metrics, metrics),
             dwells: false,
             interactive: onCancel != nil)
+        progressPresentation = presenter.presentation
     }
 
-    func dismiss() {
+    func dismissProgress() {
+        defer { progressPresentation = nil }
+        guard progressPresentation == presenter.presentation else { return }
         presenter.dismiss()
     }
 
