@@ -47,6 +47,7 @@ enum SettingsFileSchema {
         case .language: return bind(settings, \.language)
         case .appearance: return bind(settings, \.appearance)
         case .animationsEnabled: return bind(settings, \.animationsEnabled)
+        case .iconStyle: return bind(settings, \.iconStyle)
         case .interfaceSize: return bind(settings, \.interfaceSize)
         case .compactMode: return bind(settings, \.compactMode)
         case .showFavoritesInCompactMode: return bind(settings, \.showFavoritesInCompactMode)
@@ -229,6 +230,7 @@ extension EscapeKeyBehavior: SettingsFileRawValue {}
 extension LauncherTabDestination: SettingsFileRawValue {}
 
 extension AppAppearance: SettingsFileRawValue {}
+extension IconStyle: SettingsFileRawValue {}
 extension AppLanguage: SettingsFileRawValue {}
 extension InterfaceSize: SettingsFileRawValue {}
 extension HyperKeyPhysicalKey: SettingsFileRawValue {}

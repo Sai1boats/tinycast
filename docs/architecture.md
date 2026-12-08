@@ -184,7 +184,8 @@ or lifecycle wiring in the core.
 assigns `NSApp.appearance` from `AppSettings.appearance`, and `.system` assigns `nil` so AppKit follows
 macOS by itself. Nothing else in the app sets an appearance. Animations take the same shape:
 `AppCore.applyMotion()` projects `AppSettings.animationsEnabled` into `Motion.isEnabled` and re-points
-every live `AnimatedPanel` (see [ui.md](ui.md#non-negotiable-invariants)).
+every live `AnimatedPanel` (see [ui.md](ui.md#non-negotiable-invariants)), and `AppCore.applyIconStyle()`
+projects `AppSettings.iconStyle` into `IconCache.style` (see [ui.md](ui.md#icon-pack)).
 
 Utilities share one `UtilityCoordinator` on `AppCore`, with an independent `AppWindowController` per
 tool. Developer sessions are created on first show and released through the window controller's

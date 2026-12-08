@@ -49,6 +49,7 @@ struct SettingsBackup: Codable {
         // Safe to carry: it grants no permission class, just repositions the window.
         var paletteDraggable: Bool?
         var animationsEnabled: Bool?
+        var iconStyle: String?
         var fileSearchEnabled: Bool?
         var fileSearchScopes: [String]?
         var fileSearchIgnorePatterns: [String]?
@@ -179,6 +180,7 @@ extension SettingsBackup {
             openOnCursorScreen: s.openOnCursorScreen,
             paletteDraggable: s.paletteDraggable,
             animationsEnabled: s.animationsEnabled,
+            iconStyle: s.iconStyle.rawValue,
             fileSearchEnabled: s.fileSearchEnabled,
             fileSearchScopes: s.fileSearchScopes,
             fileSearchIgnorePatterns: s.fileSearchIgnorePatterns,
@@ -449,6 +451,10 @@ extension SettingsBackup {
             count += 1
         }
         // Writing through AppSettings is enough; AppCore's sinks re-project the rest.
+        if let raw = s.iconStyle, let style = IconStyle(rawValue: raw) {
+            settings.iconStyle = style
+            count += 1
+        }
         if let flag = s.fileSearchEnabled {
             settings.fileSearchEnabled = flag
             count += 1

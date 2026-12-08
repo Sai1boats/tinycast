@@ -478,6 +478,15 @@ the way System Settings draws its sidebar. The Settings sidebar uses the same ti
 - **Tint.** One of the 13 `IconTint`s, chosen by feature: every Notes icon is yellow, every Calendar
   icon red. Red also marks an action that ends or deletes something. Two sidebar neighbours never share
   one. The values live only in `Theme.IconTile.fill(_:)`, fixed in both appearances.
+- **Style.** General → Appearance → **Icon style** (`AppSettings.iconStyle`, `.system` by default)
+  either follows System Settings → Appearance → **Icon & widget style** or keeps Default's colours.
+  `SystemIconTheme` reads the style from the `AppleIconAppearanceTheme` global default, since no API
+  exposes it, and `AppCore.applyIconStyle()` projects the choice into `IconCache.style`. Default puts
+  the tint on the ground; Dark moves it to the glyph on a near-black ground (graphite lifts to gray);
+  Clear drops it for a neutral ground and white glyph, both shades measured off the system's own icons;
+  Tinted uses the icon colour selected in macOS. A preset uses the system swatch for the tile's shade,
+  a custom colour uses its saved RGBA components, and Automatic colour uses the accent. An Automatic
+  shade follows the surface the tile sits on. The gradient and preset swatches live in `Theme.IconTile`.
 - **Built-in entries** declare the tint beside the symbol: `SettingsTab.systemImage` and `.tint`,
   `CommandID.sfSymbol` and `.tint`, `SystemActionCatalog.symbol(for:)` and `tint(for:)`. The switches
   are exhaustive, so a new case fails the build until it has both.
