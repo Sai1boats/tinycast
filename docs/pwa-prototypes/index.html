@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tinycast Sync PWA — 全技能多尺寸样式原型总览</title>
+<style>
+  :root {
+    --bg: #0C0D10; --card: #16181D; --border: rgba(255,255,255,0.10);
+    --fg: #F4F5F7; --muted: #9CA3AF; --brand: #2F81F7;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font); padding: 36px 40px 60px; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  header { margin-bottom: 32px; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
+  p.lead { font-size: 14px; color: var(--muted); margin-top: 8px; line-height: 1.6; max-width: 780px; }
+  .pill { padding: 6px 12px; border-radius: 999px; background: rgba(47,129,247,0.16); color: #79C0FF; border: 1px solid rgba(47,129,247,0.35); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+  .skill-section { margin-bottom: 36px; }
+  .skill-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .skill-head h2 { font-size: 18px; font-weight: 650; }
+  .skill-head span { font-size: 12.5px; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    overflow: hidden; text-decoration: none; color: inherit; display: flex; flex-direction: column;
+    transition: transform 150ms, border-color 150ms;
+  }
+  .card:hover { transform: translateY(-2px); border-color: rgba(47,129,247,0.5); }
+  .thumb { width: 100%; aspect-ratio: 1960 / 980; background: #101114; overflow: hidden; border-bottom: 1px solid var(--border); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .meta { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .meta h3 { font-size: 16px; font-weight: 650; }
+  .meta p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .dims { display: flex; gap: 8px; margin-top: 6px; font-size: 11.5px; color: #79C0FF; font-family: ui-monospace, Menlo, monospace; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Tinycast Notes & Todos · 跨端同步 PWA 样式原型库</h1>
+      <p class="lead">基于现有本地 Markdown 笔记与本地待办（含番茄专注、项目配色、单层子任务、四档提醒预设、冲突恢复条），分别使用本机 3 套设计 Skills 各输出 2 版（共 6 版），每版完整覆盖 iPhone (390×844)、Android (412×915) 与 iPad (1024×768)。</p>
+    </div>
+    <span class="pill">3 Skills × 2 Editions × 3 Devices</span>
+  </header>
+
+  <section class="skill-section">
+    <div class="skill-head">
+      <h2>00 · 1:1 交互预览（线上真实应用）</h2>
+      <span>拖拽关闭抽屉 · 代码语法高亮 · 番茄步进器与提醒预设 · 2× Retina 真机渲染</span>
+    </div>
+    <div class="grid">
+      <a class="card" href="live-1to1-preview.html" style="grid-column:1 / -1">
+        <div class="thumb"><img src="renders/v2-live-notes-board.png" alt="1:1 交互预览" /></div>
+        <div class="meta">
+          <h3>live-1to1-preview.html — 双 PWA 真实交互画廊</h3>
+          <p>三台设备视口内嵌真实 Notes / Todos PWA，可直接体验拖动关闭底部抽屉、移动端单格式胶囊、语法高亮代码块与原生级任务检查器；下方收录 2× Retina 真机渲染 PNG。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span><span>2× Retina</span></div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="skill-section">
+    <div class="skill-head">
+      <h2>01 · ui-ux-pro-max</h2>
+      <span>设计智能推荐引擎 · Phosphor 向量图标规范 · iOS 44pt / Android 48dp 安全区与触控标准</span>
+    </div>
+    <div class="grid">
+      <a class="card" href="skill1-ui-ux-pro-max-v1-obsidian.html">
+        <div class="thumb"><img src="renders/skill1-v1-obsidian.png" alt="Obsidian Glass" /></div>
+        <div class="meta">
+          <h3>Edition 1A — Obsidian Glass（原生暗色延续版）</h3>
+          <p>延续 Mac 版 Tinycast 暗色 Alpha 阶梯与液态玻璃胶囊，iPad 支持点击顶栏即时切换「待办/笔记」三栏视图。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span></div>
+        </div>
+      </a>
+      <a class="card" href="skill1-ui-ux-pro-max-v2-paper.html">
+        <div class="thumb"><img src="renders/skill1-v2-paper.png" alt="Warm Paper Swiss" /></div>
+        <div class="meta">
+          <h3>Edition 1B — Warm Paper Swiss（瑞士纸感浅色阅读版）</h3>
+          <p>基于 ui-ux-pro-max 暖纸浅色系统，突出 65ch 长文 Markdown 阅读舒适度、快速提醒预设抽屉与多端同步卡片。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span></div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="skill-section">
+    <div class="skill-head">
+      <h2>02 · frontend-design</h2>
+      <span>设计总监视角 · 反模板化定制排版 · 建筑网格与北欧静谧书写</span>
+    </div>
+    <div class="grid">
+      <a class="card" href="skill2-frontend-design-v1-atelier.html">
+        <div class="thumb"><img src="renders/skill2-v1-atelier.png" alt="Graphite Atelier" /></div>
+        <div class="meta">
+          <h3>Edition 2A — Graphite Atelier（建筑标线双画布版）</h3>
+          <p>去卡片化、零软阴影、1px 建筑分隔线 + 单一钴蓝焦点轴；iPad 独创「笔记 + 待办同屏双画布」协同模式。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span></div>
+        </div>
+      </a>
+      <a class="card" href="skill2-frontend-design-v2-nordic.html">
+        <div class="thumb"><img src="renders/skill2-v2-nordic.png" alt="Nordic Daylight" /></div>
+        <div class="meta">
+          <h3>Edition 2B — Nordic Daylight（北欧冷雾松绿版）</h3>
+          <p>冷雾白画布 + 深松林绿，衬线标题搭配克制 UI，专注条作为唯一高对比视觉焦点，适合日间深度写作与规划。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span></div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="skill-section">
+    <div class="skill-head">
+      <h2>03 · ui-styling + design-system</h2>
+      <span>shadcn/ui 组件原语 + 三层 CSS Token 架构（Primitive → Semantic → Component）</span>
+    </div>
+    <div class="grid">
+      <a class="card" href="skill3-ui-styling-v1-zinc-dark.html">
+        <div class="thumb"><img src="renders/skill3-v1-zinc-dark.png" alt="Zinc Precision Dark" /></div>
+        <div class="meta">
+          <h3>Edition 3A — Zinc Precision Dark（shadcn 深色工程版）</h3>
+          <p>完整展示 Radix Drawer 移动详情抽屉、⌘K 全局指令检索、多端离线缓存面板与三层 Token 深色映射。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span></div>
+        </div>
+      </a>
+      <a class="card" href="skill3-ui-styling-v2-slate-light.html">
+        <div class="thumb"><img src="renders/skill3-v2-slate-light.png" alt="Slate Crisp Light" /></div>
+        <div class="meta">
+          <h3>Edition 3B — Slate Crisp Light（同构 Token 浅色版）</h3>
+          <p>复用同一份 tokens.css 零改写切换浅色主题，展现高工程落地效率与深浅双模无障碍对比度。</p>
+          <div class="dims"><span>iPhone 390×844</span><span>Android 412×915</span><span>iPad 1024×768</span></div>
+        </div>
+      </a>
+    </div>
+  </section>
+</div>
+</body>
+</html>

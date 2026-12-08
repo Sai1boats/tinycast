@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Tinycast PWA · 素笺 · 手机</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body class="theme-light">
+<div class="sheet">
+
+  <div class="sheet-head">
+    <h1>素笺 Tinycast PWA</h1>
+    <div class="sub">手机（iPhone / Android）· 瑞士浅色 · 宋体标题 · 颜色只做功能态（完成 / 逾期 / 专注）</div>
+  </div>
+
+  <div class="devices">
+
+    <!-- ============ 屏 1：待办 · 今天 ============ -->
+    <div class="device-block">
+      <div class="device-label">01 · 待办 · 今天</div>
+      <div class="phone island">
+        <div class="phone-screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="glyphs">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 3.2C3 1.2 5.4.2 8 .2s5 1 7 3"/><path d="M3.4 5.8c1.2-1.2 2.8-1.8 4.6-1.8s3.4.6 4.6 1.8"/><path d="M5.9 8.3c.6-.6 1.3-.9 2.1-.9s1.5.3 2.1.9"/><circle cx="8" cy="10.2" r=".9" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="1.8" fill="currentColor"/><path d="M23 4v4c1-.3 1.6-1 1.6-2S24 4.3 23 4z" fill="currentColor" opacity=".4"/></svg>
+            </span>
+          </div>
+
+          <div class="scroll">
+            <!-- 大字日期头 -->
+            <div style="padding:10px 22px 0">
+              <div class="row">
+                <div style="font-size:11px;font-weight:600;letter-spacing:.14em;color:rgba(22,23,26,.45)">星期六 · 一月十八日</div>
+                <div class="spacer"></div>
+                <div class="sync-chip"><span class="sync-dot ok"></span>已同步</div>
+              </div>
+              <div style="font-family:'Songti SC','Source Han Serif SC',serif;font-size:44px;font-weight:900;letter-spacing:.02em;line-height:1.1;margin-top:4px">今天</div>
+              <div style="margin-top:10px;height:2px;background:#16171A"></div>
+              <div class="row" style="justify-content:space-between;margin-top:8px;font-size:11.5px;font-weight:600;color:rgba(22,23,26,.5)">
+                <span>5 项待完成</span>
+                <span>3 / 8 已完成</span>
+              </div>
+            </div>
+
+            <!-- 视图切换：下划线文字 -->
+            <div class="row" style="gap:20px;padding:14px 22px 0;font-size:13.5px;font-weight:600">
+              <span style="border-bottom:2px solid #16171A;padding-bottom:6px">今天 5</span>
+              <span style="color:rgba(22,23,26,.42);padding-bottom:6px">收件箱 4</span>
+              <span style="color:rgba(22,23,26,.42);padding-bottom:6px">已计划 3</span>
+              <span style="color:rgba(22,23,26,.42);padding-bottom:6px">全部 12</span>
+            </div>
+            <div style="height:1px;background:rgba(22,23,26,.12);margin-top:-1px"></div>
+
+            <!-- 任务行：发丝线列表 -->
+            <div class="task" style="padding:14px 22px">
+              <div class="cbox"></div>
+              <div class="task-body">
+                <div class="task-title">回复产品评审邮件</div>
+                <div class="task-meta">
+                  <span class="m">09:30</span>
+                  <span class="m">番茄 2/2</span>
+                  <span class="prio"><i class="hot"></i><i class="hot"></i><i></i></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="task" style="padding:14px 22px">
+              <div class="cbox"></div>
+              <div class="task-body">
+                <div class="task-title">整理笔记远程同步方案</div>
+                <div class="task-meta">
+                  <span class="m">3 个子任务</span>
+                  <span class="m">今天</span>
+                </div>
+                <div class="subtasks" style="margin-top:9px">
+                  <div class="subtask"><div class="cbox done"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2.5 6.5 5 9l4.5-6"/></svg></div><div class="t" style="opacity:.45;text-decoration:line-through">确定同步字段与冲突策略</div></div>
+                  <div class="subtask"><div class="cbox"></div><div class="t">PWA 界面原型（手机 / 平板）</div></div>
+                  <div class="subtask"><div class="cbox"></div><div class="t">评估自建服务端还是云存储</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="task" style="padding:14px 22px">
+              <div class="cbox"></div>
+              <div class="task-body">
+                <div class="task-title">购买周末露营装备</div>
+                <div class="task-meta">
+                  <span class="m hot">今晚 18:00</span>
+                  <span class="m"><span style="width:8px;height:8px;background:#34D399;display:inline-block;border-radius:50%"></span> 露营</span>
+                  <span class="prio"><i class="hot"></i><i></i><i></i></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="task" style="padding:14px 22px">
+              <div class="cbox done"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2.5 6.5 5 9l4.5-6"/></svg></div>
+              <div class="task-body">
+                <div class="task-title dim">晨间拉伸 15 分钟</div>
+                <div class="task-meta"><span class="m">07:20</span></div>
+              </div>
+            </div>
+
+            <div class="sec-head" style="padding:16px 22px 4px">
+              <span>已完成</span><span>1</span>
+            </div>
+            <div class="task" style="padding:12px 22px">
+              <div class="cbox done"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2.5 6.5 5 9l4.5-6"/></svg></div>
+              <div class="task-body"><div class="task-title dim">备份 todos.json 到外置盘</div></div>
+            </div>
+          </div>
+
+          <div class="composer">
+            <span class="ph">添加任务…</span>
+            <div class="spacer"></div>
+            <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="rgba(22,23,26,.5)" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="M10 6.2V10l2.6 1.9"/></svg>
+            <div class="pill">添加</div>
+          </div>
+
+          <div class="tabbar">
+            <div class="tab active">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7.2"/><path d="M7.6 11.2l2.3 2.3 4.5-5"/></svg>
+              待办<div class="dot"></div>
+            </div>
+            <div class="tab">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4.5" y="3.5" width="13" height="15" rx="2.5"/><path d="M8 8h6M8 11.2h6M8 14.4h3.5"/></svg>
+              笔记<div class="dot"></div>
+            </div>
+            <div class="tab">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7.2"/><path d="M11 7.5V11l2.4 1.8"/></svg>
+              专注<div class="dot"></div>
+            </div>
+            <div class="tab">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="3"/><path d="M11 3.6v2M11 16.4v2M18.4 11h-2M5.6 11h-2M16.2 5.8l-1.4 1.4M7.2 14.8l-1.4 1.4M16.2 16.2l-1.4-1.4M7.2 7.2 5.8 5.8"/></svg>
+              设置<div class="dot"></div>
+            </div>
+          </div>
+
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 屏 2：笔记 · 目录 ============ -->
+    <div class="device-block">
+      <div class="device-label">02 · 笔记 · 目录</div>
+      <div class="phone island">
+        <div class="phone-screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="glyphs">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 3.2C3 1.2 5.4.2 8 .2s5 1 7 3"/><path d="M3.4 5.8c1.2-1.2 2.8-1.8 4.6-1.8s3.4.6 4.6 1.8"/><path d="M5.9 8.3c.6-.6 1.3-.9 2.1-.9s1.5.3 2.1.9"/><circle cx="8" cy="10.2" r=".9" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="1.8" fill="currentColor"/><path d="M23 4v4c1-.3 1.6-1 1.6-2S24 4.3 23 4z" fill="currentColor" opacity=".4"/></svg>
+            </span>
+          </div>
+
+          <div class="scroll">
+            <div class="row" style="padding:10px 22px 0">
+              <div style="font-family:'Songti SC','Source Han Serif SC',serif;font-size:34px;font-weight:900;letter-spacing:.03em">笔记</div>
+              <div class="spacer"></div>
+              <div class="sync-chip"><span class="sync-dot work"></span>同步中</div>
+            </div>
+
+            <div class="searchfield">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
+              搜索笔记…
+            </div>
+
+            <div class="row" style="gap:18px;padding:2px 22px 12px;font-size:12.5px;font-weight:600">
+              <span style="border-bottom:2px solid #16171A;padding-bottom:5px">全部 24</span>
+              <span style="color:rgba(22,23,26,.42);padding-bottom:5px">已置顶 2</span>
+              <span style="color:rgba(22,23,26,.42);padding-bottom:5px">待办 6</span>
+              <span style="color:rgba(22,23,26,.42);padding-bottom:5px">#工作</span>
+            </div>
+
+            <div class="notecard pin">
+              <div class="t">周会纪要 · 远程同步专项</div>
+              <div class="p">Q1 把本地笔记与待办搬到可同步的 PWA，保留 .md 一文件一笔记的结构，冲突时先做「保留草稿 / 载入磁盘版本」两选一…</div>
+              <div class="m"><span class="tag">#工作</span><span>2 分钟前</span><span>· 待办 1/3</span><span>· 图片 2</span></div>
+            </div>
+
+            <div class="notecard">
+              <div class="t">PWA 同步方案草稿</div>
+              <div class="p">同步字段：标题（文件名）、正文、置顶、标签、修改时间。待办侧为项目 / 任务 / 一层子任务 / 优先级 / 提醒…</div>
+              <div class="m"><span class="tag">#方案</span><span>今天 08:12</span><span>· 1,284 字</span></div>
+            </div>
+
+            <div class="notecard">
+              <div class="t">露营装备清单</div>
+              <div class="p">帐篷与地钉、气罐、头灯电池、保温壶。出发前一晚逐项勾掉，清单与待办联动。</div>
+              <div class="m"><span class="tag">#生活</span><span>昨天</span><span>· 待办 2/7</span></div>
+            </div>
+
+            <div class="notecard">
+              <div class="t">灵感速记</div>
+              <div class="p">菜单栏启动器的手感来自「毫秒级反馈」。手机端同步动画别做成阻塞式 loading，让离线编辑也能立刻落笔…</div>
+              <div class="m"><span>1 月 16 日</span><span>· 312 字</span></div>
+            </div>
+
+            <div class="notecard">
+              <div class="t">读书 · 《设计中的设计》</div>
+              <div class="p">「设计不是一种技能，而是捕捉事物本质的感觉能力。」——重读时把批注同步到手机，通勤继续写。</div>
+              <div class="m"><span class="tag">#阅读</span><span>1 月 14 日</span></div>
+            </div>
+          </div>
+
+          <div class="fab">
+            <svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+
+          <div class="tabbar">
+            <div class="tab">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7.2"/><path d="M7.6 11.2l2.3 2.3 4.5-5"/></svg>
+              待办<div class="dot"></div>
+            </div>
+            <div class="tab active">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4.5" y="3.5" width="13" height="15" rx="2.5"/><path d="M8 8h6M8 11.2h6M8 14.4h3.5"/></svg>
+              笔记<div class="dot"></div>
+            </div>
+            <div class="tab">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7.2"/><path d="M11 7.5V11l2.4 1.8"/></svg>
+              专注<div class="dot"></div>
+            </div>
+            <div class="tab">
+              <svg class="ico" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="3"/><path d="M11 3.6v2M11 16.4v2M18.4 11h-2M5.6 11h-2M16.2 5.8l-1.4 1.4M7.2 14.8l-1.4 1.4M16.2 16.2l-1.4-1.4M7.2 7.2 5.8 5.8"/></svg>
+              设置<div class="dot"></div>
+            </div>
+          </div>
+
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 屏 3：笔记 · 编辑 ============ -->
+    <div class="device-block">
+      <div class="device-label">03 · 笔记 · 编辑 · 同步冲突</div>
+      <div class="phone island">
+        <div class="phone-screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="glyphs">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 3.2C3 1.2 5.4.2 8 .2s5 1 7 3"/><path d="M3.4 5.8c1.2-1.2 2.8-1.8 4.6-1.8s3.4.6 4.6 1.8"/><path d="M5.9 8.3c.6-.6 1.3-.9 2.1-.9s1.5.3 2.1.9"/><circle cx="8" cy="10.2" r=".9" fill="currentColor" stroke="none"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="1.8" fill="currentColor"/><path d="M23 4v4c1-.3 1.6-1 1.6-2S24 4.3 23 4z" fill="currentColor" opacity=".4"/></svg>
+            </span>
+          </div>
+
+          <div class="editor-bar">
+            <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4 6 10l6 6"/></svg>
+            <div class="title">PWA 同步方案草稿</div>
+            <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="#16171A" stroke-width="1.6"><path d="M11.6 2.4 16 6.8l-1.1 1.1-.8-.4-2.4 2.4.5 2-1 1L8.8 10 5 13.8 3.9 12.7 7.7 9 4.8 6.1l2-.5 2.4-2.4-.4-.8z"/></svg>
+            <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><circle cx="5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15" cy="10" r="1.6"/></svg>
+          </div>
+
+          <div class="conflict">
+            <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2 14 13H2z"/><path d="M8 6.2v3.2M8 11.2v.2"/></svg>
+            <div>磁盘文件已修改 · Mac 端保存了新版本</div>
+            <div class="acts">
+              <span>保留草稿</span>
+              <span class="primary">载入磁盘版本</span>
+            </div>
+          </div>
+
+          <div class="scroll">
+            <div class="md">
+              <h1>PWA 同步方案草稿</h1>
+              <p class="muted-p">#方案 · 今天 08:12 · 1,284 字 · 约 3 分钟阅读</p>
+
+              <h2>目标</h2>
+              <p>在 iPhone、Android 与 iPad 上编辑同一批 Markdown 笔记与待办，改动回流到 Mac，保留 <code>.md</code> 一文件一笔记的结构。</p>
+
+              <div class="quote">同步的是文件，不是另一份数据库。冲突时给出与 Mac 端一致的两个出口：保留草稿，或载入磁盘版本。</div>
+
+              <h2>待办字段</h2>
+              <ul class="tasks">
+                <li>
+                  <div class="cbox done"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2.5 6.5 5 9l4.5-6"/></svg></div>
+                  <div style="opacity:.45;text-decoration:line-through">确定同步字段与冲突策略</div>
+                </li>
+                <li>
+                  <div class="cbox"></div>
+                  <div>手机 / 平板界面原型</div>
+                </li>
+                <li>
+                  <div class="cbox"></div>
+                  <div>提醒在 Web 端用通知权限兜底</div>
+                </li>
+              </ul>
+
+              <h2>取舍</h2>
+              <ul class="bullets">
+                <li><span>子任务仍只做一层，与 Mac 端不变</span></li>
+                <li><span>标签即正文里的 <code>#标签</code>，不加侧车元数据</span></li>
+                <li><span>番茄钟与专注 Dock 本期不上 PWA</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="fmt-bar">
+            <div class="f">B</div>
+            <div class="f"><em>I</em></div>
+            <div class="f" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">&lt;/&gt;</div>
+            <div class="f">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6.8 9.2 9.2 6.8M5.4 7.6 3.6 9.4a2.3 2.3 0 0 0 3.2 3.2l1.8-1.8M10.6 8.4l1.8-1.8a2.3 2.3 0 0 0-3.2-3.2L7.4 5.2"/></svg>
+            </div>
+            <div class="f">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>
+            </div>
+            <div class="f on">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.4 8.2 7.2 10l3.4-4"/></svg>
+            </div>
+            <div class="f">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.2" y="3.2" width="11.6" height="9.6" rx="2"/><circle cx="5.8" cy="6.8" r="1.1"/><path d="M2.6 11.2 6 8.6l2.4 2 2-1.6 3 2.4"/></svg>
+            </div>
+            <div class="f" style="font-size:17px">···</div>
+          </div>
+
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tinycast 双 PWA · 1:1 交互预览</title>
+<style>
+  :root {
+    --bg: #0C0D10; --panel: #141518; --surface: #18191C; --card: #1E2025;
+    --border: rgba(255,255,255,0.10); --rim: rgba(255,255,255,0.14);
+    --fg: #F4F5F7; --sub: rgba(255,255,255,0.72); --muted: rgba(255,255,255,0.55);
+    --brand: #2F81F7; --accent: #79C0FF;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1100px 380px at 50% -140px, rgba(47,129,247,0.10), transparent 70%),
+      radial-gradient(820px 320px at 88% -110px, rgba(56,189,248,0.05), transparent 70%),
+      var(--bg);
+    color: var(--fg); font-family: var(--font); padding: 36px 40px 72px; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1380px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 26px; flex-wrap: wrap; }
+  h1 { font-size: 27px; font-weight: 700; letter-spacing: -0.025em; }
+  .lead { font-size: 13.5px; color: var(--muted); margin-top: 8px; line-height: 1.65; max-width: 820px; }
+  .pill { padding: 6px 13px; border-radius: 999px; background: rgba(47,129,247,0.16); color: #79C0FF; border: 1px solid rgba(47,129,247,0.35); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+  .controls label { font-size: 12.5px; color: var(--sub); display: flex; align-items: center; gap: 8px; }
+  .controls input {
+    background: var(--card); border: 1px solid var(--rim); color: var(--fg); border-radius: 10px;
+    padding: 8px 12px; font-size: 13px; min-width: 260px;
+  }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--card); border: 1px solid var(--rim); }
+  .seg button { border: 0; background: transparent; color: var(--sub); font-size: 12.5px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+  .seg button.active { background: rgba(47,129,247,0.28); color: #fff; }
+  .frames { display: grid; grid-template-columns: 258px 276px 1fr; gap: 26px; align-items: start; }
+  .frame { display: grid; gap: 10px; justify-items: center; }
+  .frame .cap { font-size: 11.5px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+  .device {
+    border: 1px solid var(--rim); border-radius: 30px; padding: 10px; background: var(--panel);
+    box-shadow: 0 1px 1px rgba(0,0,0,0.35), 0 22px 50px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.10);
+  }
+  .device.ipad { border-radius: 22px; }
+  .screen { overflow: hidden; border-radius: 22px; background: var(--surface); width: 390px; height: 844px; }
+  .device.ipad .screen { border-radius: 13px; width: 1024px; height: 768px; }
+  .screen.android { width: 412px; height: 915px; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--surface); }
+  .foot { margin-top: 34px; display: grid; gap: 14px; }
+  .foot h2 { font-size: 17px; letter-spacing: -0.02em; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; text-decoration: none; color: inherit; transition: transform 150ms, border-color 150ms; }
+  .card:hover { transform: translateY(-2px); border-color: rgba(47,129,247,0.5); }
+  .card img { width: 100%; display: block; background: #101114; }
+  .card .meta { padding: 13px 15px; }
+  .card h3 { font-size: 14.5px; font-weight: 650; }
+  .card p { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.7; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; background: rgba(255,255,255,0.02); }
+  .note b { color: var(--sub); }
+  @media (max-width: 1180px) { .frames { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { body { padding: 24px 16px 56px; } .frames { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Tinycast 笔记 &amp; 待办 · 1:1 交互预览</h1>
+      <p class="lead">三台设备视口（iPhone 390×844、Android 412×915、iPad 1024×768）内嵌<b>真实运行的 PWA</b>——所有拖拽关闭、语法高亮、番茄专注与提醒预设都可直接操作。新版默认收起专注坞（单枚番茄图标）与右侧详情/大纲栏，主题一键日月切换，冰川蓝配色。下方为同源 2× Retina 真机渲染图。</p>
+    </div>
+    <span class="pill">Live · 玄墨曜石 · Glacier Blue</span>
+  </header>
+
+  <div class="controls">
+    <label>服务器 <input id="host" value="https://101.132.115.46" spellcheck="false" /></label>
+    <div class="seg" id="app-pick"><button data-app="notes" class="active">笔记</button><button data-app="todos">待办</button></div>
+    <div class="seg" id="reload"><button>重新加载内嵌应用</button></div>
+  </div>
+
+  <div class="frames">
+    <div class="frame">
+      <div class="device"><div class="screen"><iframe id="f-iphone" title="iPhone 390x844"></iframe></div></div>
+      <div class="cap">iPhone · 390×844</div>
+    </div>
+    <div class="frame">
+      <div class="device"><div class="screen android"><iframe id="f-android" title="Android 412x915"></iframe></div></div>
+      <div class="cap">Android · 412×915</div>
+    </div>
+    <div class="frame">
+      <div class="device ipad"><div class="screen"><iframe id="f-ipad" title="iPad 1024x768"></iframe></div></div>
+      <div class="cap">iPad · 1024×768</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <h2>2× Retina 真机渲染</h2>
+    <div class="gallery">
+      <a class="card" href="renders/v2-live-notes-board.png">
+        <img src="renders/v2-live-notes-board.png" alt="笔记三端渲染" />
+        <div class="meta"><h3>v2-live-notes-board.png</h3><p>iPhone 深色写作（代码语法高亮）· Android 浅色列表 · iPad 双栏沉浸写作，文档大纲默认收起、一键唤出。</p></div>
+      </a>
+      <a class="card" href="renders/v2-live-todos-board.png">
+        <img src="renders/v2-live-todos-board.png" alt="待办三端渲染" />
+        <div class="meta"><h3>v2-live-todos-board.png</h3><p>番茄图标默认收起专注坞（运行时带倒计时徽标）、任务详情默认收起、无进度条、移动端搜索与排序两行排布。</p></div>
+      </a>
+      <a class="card" href="renders/v2-live-mobile-focus.png">
+        <img src="renders/v2-live-mobile-focus.png" alt="移动端专注整页" />
+        <div class="meta"><h3>v2-live-mobile-focus.png</h3><p>移动端「专注」独立整页：阶段胶囊、环形倒计时、绑定任务卡与今日统计，不再是短抽屉。</p></div>
+      </a>
+      <a class="card" href="renders/v2-live-mobile-sheet.png">
+        <img src="renders/v2-live-mobile-sheet.png" alt="移动端拖拽抽屉" />
+        <div class="meta"><h3>v2-live-mobile-sheet.png</h3><p>移动端底部抽屉：真实拖拽条（36px 把手）向下拖动即关闭，无冗余 × 按钮，冰川蓝新配色。</p></div>
+      </a>
+    </div>
+    <div class="note">
+      <b>使用说明：</b>内嵌页面指向真实服务器，首次进入需在任一设备框内粘贴 Sync Token 配对，并信任 HTTPS 根证书；
+      拖动抽屉顶部拖拽条可关闭任意底部抽屉，短距离拖动会弹回；笔记页点击正文任意位置即进入编辑并聚焦输入框，
+      头部常驻「编辑 / 完成」按钮，代码块带语言角标与一键复制。若浏览器阻止跨源内嵌，请使用
+      <a id="direct-notes" href="#" style="color:var(--accent)">笔记</a> /
+      <a id="direct-todos" href="#" style="color:var(--accent)">待办</a> 全屏打开。
+    </div>
+  </div>
+</div>
+<script>
+  const state = { app: "notes", port: { notes: "60001", todos: "60002" } };
+  const host = document.getElementById("host");
+  const frames = ["f-iphone", "f-android", "f-ipad"].map(id => document.getElementById(id));
+  function base() {
+    const value = host.value.trim().replace(/\/+$/, "");
+    return value || "https://101.132.115.46";
+  }
+  function apply() {
+    const url = base() + ":" + state.port[state.app] + "/";
+    frames.forEach(f => f.src = url);
+    document.getElementById("direct-notes").href = base() + ":60001/";
+    document.getElementById("direct-todos").href = base() + ":60002/";
+  }
+  document.querySelectorAll("#app-pick button").forEach(button => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("#app-pick button").forEach(b => b.classList.toggle("active", b === button));
+      state.app = button.dataset.app;
+      apply();
+    });
+  });
+  document.querySelector("#reload button").addEventListener("click", apply);
+  host.addEventListener("change", apply);
+  apply();
+</script>
+</body>
+</html>

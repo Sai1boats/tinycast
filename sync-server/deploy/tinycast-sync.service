@@ -1,0 +1,30 @@
+[Unit]
+Description=Tinycast Notes and Todos sync
+After=network.target
+
+[Service]
+Type=exec
+User=tinycast-sync
+Group=tinycast-sync
+WorkingDirectory=/opt/tinycast-sync
+ExecStart=/opt/tinycast-sync/.venv/bin/python -m server.main
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=12
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TINYCAST_CONFIG_FILE=%d/config.json
+Environment=TINYCAST_TLS_DIR=/etc/tinycast-sync/tls
+Environment=TINYCAST_TLS_CERT=/etc/tinycast-sync/tls/server-fullchain.crt
+Environment=TINYCAST_TLS_KEY=%d/server.key
+LoadCredential=config.json:/etc/tinycast-sync/config.json
+LoadCredential=server.key:/etc/tinycast-sync/tls/server.key
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/tinycast-sync
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

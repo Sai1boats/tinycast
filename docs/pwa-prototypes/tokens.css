@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Tinycast Sync PWA — Three-Layer Design Token Architecture
+   Skill: design-system + ui-styling (shadcn/ui + Tailwind CSS token mapping)
+   Layer 1: Primitive → Layer 2: Semantic → Layer 3: Component
+   ========================================================================== */
+
+:root {
+  /* ---------- LAYER 1: PRIMITIVE TOKENS ---------- */
+  --p-zinc-50: #FAFAFA;
+  --p-zinc-100: #F4F4F5;
+  --p-zinc-200: #E4E4E7;
+  --p-zinc-300: #D4D4D8;
+  --p-zinc-400: #A1A1AA;
+  --p-zinc-500: #71717A;
+  --p-zinc-600: #52525B;
+  --p-zinc-700: #3F3F46;
+  --p-zinc-800: #27272A;
+  --p-zinc-900: #18181B;
+  --p-zinc-950: #09090B;
+
+  --p-slate-50: #F8FAFC;
+  --p-slate-100: #F1F5F9;
+  --p-slate-200: #E2E8F0;
+  --p-slate-500: #64748B;
+  --p-slate-700: #334155;
+  --p-slate-900: #0F172A;
+
+  --p-violet-500: #863BFF;
+  --p-violet-600: #6D28D9;
+  --p-indigo-600: #4F46E5;
+  --p-indigo-50: #EEF2FF;
+  --p-emerald-500: #10B981;
+  --p-emerald-600: #059669;
+  --p-amber-500: #F59E0B;
+  --p-rose-500: #F43F5E;
+  --p-rose-600: #E11D48;
+  --p-sky-400: #38BDF8;
+
+  /* Spacing scale (4px rhythm) */
+  --p-space-1: 4px;
+  --p-space-2: 8px;
+  --p-space-3: 12px;
+  --p-space-4: 16px;
+  --p-space-5: 20px;
+  --p-space-6: 24px;
+
+  /* Radius scale */
+  --p-radius-sm: 6px;
+  --p-radius-md: 8px;
+  --p-radius-lg: 12px;
+  --p-radius-xl: 16px;
+  --p-radius-full: 9999px;
+
+  /* Typography */
+  --p-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "PingFang SC", sans-serif;
+  --p-font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+/* ---------- LAYER 2: SEMANTIC TOKENS (DARK — ZINC PRECISION) ---------- */
+[data-theme="dark"] {
+  --s-canvas: #050507;
+  --s-background: var(--p-zinc-950);
+  --s-surface: var(--p-zinc-900);
+  --s-muted: #141417;
+  --s-elevated: #1E1E22;
+  --s-border: var(--p-zinc-800);
+  --s-border-strong: var(--p-zinc-700);
+  --s-foreground: var(--p-zinc-50);
+  --s-foreground-muted: var(--p-zinc-400);
+  --s-foreground-subtle: var(--p-zinc-500);
+  --s-primary: var(--p-zinc-50);
+  --s-primary-foreground: var(--p-zinc-950);
+  --s-accent: var(--p-violet-500);
+  --s-accent-soft: rgba(134, 59, 255, 0.16);
+  --s-accent-fg: #C4B5FD;
+  --s-success: var(--p-emerald-500);
+  --s-success-soft: rgba(16, 185, 129, 0.14);
+  --s-warning: var(--p-amber-500);
+  --s-destructive: var(--p-rose-500);
+  --s-destructive-soft: rgba(244, 63, 94, 0.14);
+  --s-ring: rgba(134, 59, 255, 0.45);
+  --s-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+/* ---------- LAYER 2: SEMANTIC TOKENS (LIGHT — SLATE CRISP) ---------- */
+[data-theme="light"] {
+  --s-canvas: #EAEFF5;
+  --s-background: #FFFFFF;
+  --s-surface: #FFFFFF;
+  --s-muted: var(--p-slate-50);
+  --s-elevated: var(--p-slate-100);
+  --s-border: var(--p-slate-200);
+  --s-border-strong: #CBD5E1;
+  --s-foreground: var(--p-slate-900);
+  --s-foreground-muted: var(--p-slate-500);
+  --s-foreground-subtle: #94A3B8;
+  --s-primary: var(--p-slate-900);
+  --s-primary-foreground: #FFFFFF;
+  --s-accent: var(--p-indigo-600);
+  --s-accent-soft: var(--p-indigo-50);
+  --s-accent-fg: var(--p-indigo-600);
+  --s-success: var(--p-emerald-600);
+  --s-success-soft: #ECFDF5;
+  --s-warning: #D97706;
+  --s-destructive: var(--p-rose-600);
+  --s-destructive-soft: #FFF1F2;
+  --s-ring: rgba(79, 70, 229, 0.25);
+  --s-shadow: 0 22px 54px rgba(15, 23, 42, 0.12);
+}
+
+/* ---------- LAYER 3: COMPONENT TOKENS ---------- */
+[data-theme="dark"], [data-theme="light"] {
+  --card-bg: var(--s-surface);
+  --card-border: var(--s-border);
+  --card-radius: var(--p-radius-lg);
+
+  --input-bg: var(--s-muted);
+  --input-border: var(--s-border);
+  --input-radius: var(--p-radius-md);
+
+  --btn-primary-bg: var(--s-primary);
+  --btn-primary-fg: var(--s-primary-foreground);
+  --btn-secondary-bg: var(--s-elevated);
+  --btn-secondary-fg: var(--s-foreground);
+  --btn-radius: var(--p-radius-md);
+
+  --badge-radius: var(--p-radius-full);
+  --nav-active-bg: var(--s-elevated);
+}

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tinycast Pocket · 笔记与待办 PWA 原型</title>
+<style>
+:root{
+  --paper:#e9e8e1;--ink:#141514;--muted:#5d615b;--faint:#83877f;--line:#c8c9c0;
+  --a:#c9b6ff;--a-ink:#170f2a;--b:#2c5a47;--b-soft:#dfe7db;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Helvetica Neue",sans-serif;
+  --serif:"Songti SC","Noto Serif CJK SC",serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit}
+img{display:block}
+.wrap{max-width:1320px;margin:0 auto;padding:0 32px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:20px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);letter-spacing:.03em}
+.brand{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:13px;font-weight:700;letter-spacing:-.03em}
+.brand svg{width:15px;height:15px;fill:currentColor}
+.top .r{display:flex;gap:22px}
+.top a{text-decoration:none}
+.top a:hover{color:var(--ink)}
+
+.hero{display:grid;grid-template-columns:1.5fr .8fr;gap:56px;align-items:end;
+  padding:64px 0 44px;border-bottom:1px solid var(--line)}
+.kicker{font-size:11.5px;letter-spacing:.1em;color:var(--muted);margin:0 0 18px}
+h1{font-size:clamp(46px,7.2vw,92px);line-height:.98;letter-spacing:-.055em;font-weight:720;margin:0}
+h1 span{color:var(--faint)}
+.lede{font-size:16px;line-height:1.85;color:var(--muted);margin:0;max-width:30em}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin:26px 0 0;border-top:1px solid var(--line)}
+.stats div{display:flex;align-items:baseline;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+.stats b{font-size:15px;font-weight:650;letter-spacing:-.02em}
+.stats span{color:var(--muted)}
+
+.premises{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid var(--line)}
+.premise{padding:26px 26px 30px 0;border-right:1px solid var(--line)}
+.premise:last-child{border-right:0;padding-right:0}
+.premise h3{font-size:13px;font-weight:700;margin:0 0 8px;letter-spacing:-.01em}
+.premise h3 em{font-style:normal;color:var(--faint);font-weight:500;margin-left:6px;font-size:11px;letter-spacing:.02em}
+.premise p{font-size:12.5px;line-height:1.75;color:var(--muted);margin:0;max-width:28em}
+.premise + .premise{padding-left:26px}
+
+.dir{padding:54px 0 10px;border-bottom:1px solid var(--line)}
+.dirhead{display:grid;grid-template-columns:84px 1fr 1.2fr;gap:30px;align-items:start;padding-bottom:26px}
+.dirmark{font-family:var(--serif);font-size:78px;line-height:.8;font-weight:500;color:var(--d);letter-spacing:-.04em}
+.dirhead h2{font-size:clamp(30px,3.6vw,44px);line-height:1.1;letter-spacing:-.04em;margin:0;font-weight:700}
+.dirhead h2 small{display:block;font-size:12px;font-weight:500;color:var(--faint);letter-spacing:.08em;margin-top:9px}
+.dircopy p{font-size:13.5px;line-height:1.85;color:var(--muted);margin:0 0 12px;max-width:32em}
+.dircopy .tradeoff{display:flex;gap:18px;font-size:11.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.dircopy .tradeoff b{color:var(--ink);font-weight:600}
+.swatches{grid-column:2 / 4;display:flex;gap:14px;margin-top:4px}
+.sw{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--faint);letter-spacing:.02em}
+.sw i{width:30px;height:20px;border:1px solid rgba(0,0,0,.14);border-radius:2px;background:var(--c);display:block}
+.dir-a{--d:var(--a)}
+.dir-b{--d:var(--b)}
+
+.rowhead{display:flex;align-items:baseline;gap:14px;padding:20px 0 14px;border-top:1px solid var(--line)}
+.rowhead h3{font-size:14px;font-weight:700;margin:0;letter-spacing:-.01em}
+.rowhead p{font-size:11.5px;color:var(--faint);margin:0}
+.devices{display:flex;align-items:flex-end;gap:18px;padding:2px 0 26px;overflow-x:auto;scrollbar-width:thin}
+.shot{flex:none;margin:0}
+.shot a{display:block;text-decoration:none}
+.shot img{height:390px;width:auto;border:1px solid #b6b8ad;border-radius:5px;background:#fff;
+  box-shadow:0 10px 24px rgba(20,21,20,.08);transition:border-color .18s,box-shadow .18s}
+.shot a:hover img{border-color:var(--ink);box-shadow:0 14px 30px rgba(20,21,20,.13)}
+.shot figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:9px;font-size:11px;color:var(--faint)}
+.shot figcaption b{font-size:11.5px;color:var(--ink);font-weight:600}
+.shot figcaption span{white-space:nowrap}
+.shot .tagline{display:block;font-size:10.5px;color:var(--faint);margin-top:2px}
+.dir-b .shot img{background:#fbf9f1}
+
+.states{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;padding:6px 0 34px}
+.states .shot img{height:auto;width:100%}
+.states figcaption{display:block;margin-top:8px}
+.states figcaption b{display:block;font-size:11.5px;margin-bottom:2px}
+.states figcaption span{font-size:10.5px;color:var(--faint)}
+
+.sync{background:#161716;color:#efeee7;margin-top:0;padding:64px 0 58px}
+.sync .kicker{color:#9a9d94}
+.sync h2{font-size:clamp(32px,4.4vw,56px);line-height:1.06;letter-spacing:-.045em;margin:0 0 18px;max-width:14em}
+.sync .intro{font-size:14px;line-height:1.85;color:#a9ada4;max-width:44em;margin:0 0 34px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;border-top:1px solid #353733;padding-top:20px}
+.steps article{border-top:0}
+.steps .n{font-family:var(--serif);font-size:12px;color:#8c9087;letter-spacing:.1em}
+.steps h3{font-size:17px;font-weight:650;margin:10px 0 8px;letter-spacing:-.01em}
+.steps p{font-size:12.5px;line-height:1.8;color:#a9ada4;margin:0}
+.synctable{margin-top:38px;border-top:1px solid #353733}
+.synctable .tr{display:grid;grid-template-columns:180px 1fr 1.2fr;gap:20px;padding:12px 0;border-bottom:1px solid #2b2d2a;font-size:12px;color:#b4b8ae}
+.synctable .tr b{color:#efeee7;font-weight:600}
+.synctable .tr.th{color:#8e9289;font-size:10.5px;letter-spacing:.08em;padding:7px 0;border-bottom:1px solid #353733}
+.synctable .tr .mono{color:#c9b6ff;font-family:var(--serif);letter-spacing:.04em}
+.sync .note{font-size:11.5px;line-height:1.8;color:#8e9289;margin:26px 0 0;max-width:64em}
+.sync .note b{color:#d8d9d2;font-weight:500}
+
+.foot{padding:44px 0 64px;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:40px}
+.foot h3{font-size:11.5px;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:600}
+.foot p,.foot li{font-size:12px;line-height:1.8;color:var(--muted)}
+.foot p{margin:0;max-width:34em}
+.foot ul{list-style:none;margin:0;padding:0}
+.foot li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+.foot li b{color:var(--ink);font-weight:550}
+.foot a{text-decoration:none;border-bottom:1px solid transparent}
+.foot a:hover{border-bottom-color:var(--ink)}
+.foot code{font:11px/1.6 ui-monospace,SFMono-Regular,monospace;background:rgba(0,0,0,.05);padding:2px 5px;border-radius:2px}
+.end{border-top:1px solid var(--line);padding:16px 0 40px;display:flex;justify-content:space-between;font-size:11px;color:var(--faint)}
+
+@media(max-width:1000px){
+  .hero{grid-template-columns:1fr;gap:26px;padding:44px 0 34px}
+  .hero .stats{max-width:420px}
+  .dirhead{grid-template-columns:64px 1fr;gap:22px}
+  .dircopy{grid-column:2}
+  .swatches{grid-column:2}
+  .dirmark{font-size:60px}
+  .premises{grid-template-columns:1fr}
+  .premise,.premise + .premise{border-right:0;border-bottom:1px solid var(--line);padding:20px 0}
+  .premise:last-child{border-bottom:0}
+  .states{grid-template-columns:repeat(3,1fr)}
+  .steps{grid-template-columns:1fr;gap:26px}
+  .foot{grid-template-columns:1fr 1fr}
+}
+@media(max-width:680px){
+  .wrap{padding:0 18px}
+  .top{flex-wrap:wrap;gap:8px}
+  .brand{font-size:12px;white-space:nowrap}
+  .top .r{width:100%;justify-content:flex-start;gap:14px;font-size:10.5px;white-space:nowrap;flex-wrap:wrap}
+  .devices{gap:12px}
+  .shot img{height:300px}
+  .states{grid-template-columns:repeat(2,1fr)}
+  .sync{padding:44px 0}
+  .synctable .tr{grid-template-columns:1fr;gap:2px;padding:12px 0}
+  .foot{grid-template-columns:1fr}
+  .end{flex-direction:column;gap:6px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.83 9.18A2 2 0 0 0 17 8h-1.81l1.33-3.26a2 2 0 0 0-.19-1.84A2.06 2.06 0 0 0 14.62 2h-4.34a2 2 0 0 0-1.91 1.27L5.14 11.3a2 2 0 0 0 .2 1.83A2.06 2.06 0 0 0 7.05 14h2.76L8 20.74a1 1 0 0 0 .5 1.15A1.1 1.1 0 0 0 9 22a1 1 0 0 0 .76-.35l8.8-10.37a2 2 0 0 0 .27-2.1Z"/></svg>
+      Tinycast Pocket
+    </div>
+    <nav class="r">
+      <a href="#a">方向 A · 信号</a>
+      <a href="#b">方向 B · 纸页</a>
+      <a href="#sync">同步</a>
+      <a href="demo.html">体验原型</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div>
+      <p class="kicker">笔记与待办 · PWA 原型 · 2026 年 11 月</p>
+      <h1>离开 Mac<br><span>之后</span></h1>
+    </div>
+    <div>
+      <p class="lede">手机负责捕捉，iPad 负责阅读与整理，Mac 仍是归档的地方。这两套原型把 Notes 与 Local Todos 的现有能力搬到 iPhone、安卓与 iPad，并把“同步到哪了”做成看得见的一层。</p>
+      <div class="stats">
+        <div><span>视觉方向</span><b>2</b></div>
+        <div><span>屏幕尺寸</span><b>4</b></div>
+        <div><span>状态截图</span><b>26</b></div>
+        <div><span>可点击原型</span><b>1</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="premises">
+    <div class="premise">
+      <h3>本地优先 <em>local-first</em></h3>
+      <p>编辑先落本机，网络不在输入路径上。断网只改变页眉的状态，不改变手里正在做的事。</p>
+    </div>
+    <div class="premise">
+      <h3>同步可见 <em>legible sync</em></h3>
+      <p>设备、待上传队列、最后同步时间与冲突都有固定去处。不把“已同步”当成一个装饰性的绿点。</p>
+    </div>
+    <div class="premise">
+      <h3>拇指优先 <em>one hand</em></h3>
+      <p>手机上保留单一主入口与底部动作，iPad 才展开列表、正文与检查器。屏幕越宽，信息才越多。</p>
+    </div>
+  </section>
+
+  <section class="dir dir-a" id="a">
+    <div class="dirhead">
+      <div class="dirmark">A</div>
+      <div>
+        <h2>信号<small>Signal · 深色，贴着 Tinycast 的脾气</small></h2>
+      </div>
+      <div class="dircopy">
+        <p>深色、紧凑、单手。闪电与紫色留在手机里，照片和文字是唯一的高光；同步是一条常驻信号，而不是藏在设置里的开关。</p>
+        <p>列表密度接近 Mac 面板，但任务勾选、底部入口与笔记行都在 44 pt 以上；置顶笔记用一张大图开场，其余笔记保持可扫读的行。</p>
+        <div class="tradeoff"><span><b>适合</b> 每天高频记录、快速勾任务</span><span><b>代价</b> 长文阅读比浅色更费眼</span></div>
+      </div>
+      <div class="swatches">
+        <span class="sw" style="--c:#0e0d13"><i></i>#0E0D13</span>
+        <span class="sw" style="--c:#1a1823"><i></i>#1A1823</span>
+        <span class="sw" style="--c:#c9b6ff"><i></i>#C9B6FF</span>
+        <span class="sw" style="--c:#8fe3b0"><i></i>#8FE3B0</span>
+        <span class="sw" style="--c:#ffc46b"><i></i>#FFC46B</span>
+      </div>
+    </div>
+
+    <div class="rowhead"><h3>笔记</h3><p>置顶、搜索、标签与 Markdown 正文</p><p style="margin-left:auto">从左到右：iPhone · 安卓 · iPad 竖屏 · iPad 横屏</p></div>
+    <div class="devices">
+      <figure class="shot"><a href="previews/A-iphone-notes.png"><img src="previews/A-iphone-notes.png" alt="方向 A iPhone 笔记列表" loading="lazy"></a><figcaption><b>iPhone 15 Pro</b><span>393 × 852</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-android-notes.png"><img src="previews/A-android-notes.png" alt="方向 A 安卓笔记列表，离线状态" loading="lazy"></a><figcaption><b>Pixel 7</b><span>412 × 915</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-ipad-portrait-notes.png"><img src="previews/A-ipad-portrait-notes.png" alt="方向 A iPad 竖屏笔记" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>834 × 1194</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-ipad-landscape-notes.png"><img src="previews/A-ipad-landscape-notes.png" alt="方向 A iPad 横屏笔记" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>1194 × 834</span></figcaption></figure>
+    </div>
+
+    <div class="rowhead"><h3>待办</h3><p>智能视图、项目、优先级、提醒与子任务</p><p style="margin-left:auto">手机保留“下一项提醒”，平板展开详情</p></div>
+    <div class="devices">
+      <figure class="shot"><a href="previews/A-iphone-todos.png"><img src="previews/A-iphone-todos.png" alt="方向 A iPhone 待办列表" loading="lazy"></a><figcaption><b>iPhone 15 Pro</b><span>393 × 852</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-android-todos.png"><img src="previews/A-android-todos.png" alt="方向 A 安卓待办列表，离线状态" loading="lazy"></a><figcaption><b>Pixel 7</b><span>412 × 915</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-ipad-portrait-todos.png"><img src="previews/A-ipad-portrait-todos.png" alt="方向 A iPad 竖屏待办" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>834 × 1194</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-ipad-landscape-todos.png"><img src="previews/A-ipad-landscape-todos.png" alt="方向 A iPad 横屏待办" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>1194 × 834</span></figcaption></figure>
+    </div>
+
+    <div class="rowhead"><h3>正文与同步</h3><p>同一套组件的另外五个状态</p></div>
+    <div class="states">
+      <figure class="shot"><a href="previews/A-iphone-note.png"><img src="previews/A-iphone-note.png" alt="方向 A 笔记正文" loading="lazy"></a><figcaption><b>笔记正文</b><span>渲染 Markdown、图片与待办</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-iphone-task.png"><img src="previews/A-iphone-task.png" alt="方向 A 任务详情" loading="lazy"></a><figcaption><b>任务详情</b><span>提醒、番茄与子任务</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-sync.png"><img src="previews/A-sync.png" alt="方向 A 同步账本" loading="lazy"></a><figcaption><b>同步账本</b><span>设备与待上传队列</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-conflict.png"><img src="previews/A-conflict.png" alt="方向 A 版本冲突" loading="lazy"></a><figcaption><b>版本冲突</b><span>不自动合并，明确选择</span></figcaption></figure>
+      <figure class="shot"><a href="previews/A-install.png"><img src="previews/A-install.png" alt="方向 A 添加到主屏幕" loading="lazy"></a><figcaption><b>添加到主屏幕</b><span>PWA 的安装路径</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="dir dir-b" id="b">
+    <div class="dirhead">
+      <div class="dirmark">B</div>
+      <div>
+        <h2>纸页<small>Folio · 浅纸、宋体，把记录变成阅读</small></h2>
+      </div>
+      <div class="dircopy">
+        <p>浅纸、宋体、时间栏。笔记像页，待办像一天的日志；图片不加圆角，分隔用发丝线，信息靠字号与留白分层。</p>
+        <p>iPad 上接近一本摊开的本子；手机则直接落在正文与时间线。同步收进页眉一行小字，不抢内容。</p>
+        <div class="tradeoff"><span><b>适合</b> 阅读、整理与 iPad 长时间停留</span><span><b>代价</b> 密度更低，快速勾选要多一步</span></div>
+      </div>
+      <div class="swatches">
+        <span class="sw" style="--c:#f1efe6"><i></i>#F1EFE6</span>
+        <span class="sw" style="--c:#faf8f0"><i></i>#FAF8F0</span>
+        <span class="sw" style="--c:#1c2a23"><i></i>#1C2A23</span>
+        <span class="sw" style="--c:#2c5a47"><i></i>#2C5A47</span>
+        <span class="sw" style="--c:#a8432e"><i></i>#A8432E</span>
+      </div>
+    </div>
+
+    <div class="rowhead"><h3>笔记</h3><p>置顶、搜索、标签与 Markdown 正文</p><p style="margin-left:auto">iPad 竖屏为双栏，横屏多一条页边</p></div>
+    <div class="devices">
+      <figure class="shot"><a href="previews/B-iphone-notes.png"><img src="previews/B-iphone-notes.png" alt="方向 B iPhone 笔记列表" loading="lazy"></a><figcaption><b>iPhone 15 Pro</b><span>393 × 852</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-android-notes.png"><img src="previews/B-android-notes.png" alt="方向 B 安卓笔记列表，离线状态" loading="lazy"></a><figcaption><b>Pixel 7</b><span>412 × 915</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-ipad-portrait-notes.png"><img src="previews/B-ipad-portrait-notes.png" alt="方向 B iPad 竖屏笔记" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>834 × 1194</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-ipad-landscape-notes.png"><img src="previews/B-ipad-landscape-notes.png" alt="方向 B iPad 横屏笔记" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>1194 × 834</span></figcaption></figure>
+    </div>
+
+    <div class="rowhead"><h3>待办</h3><p>时间栏、项目、优先级与子任务</p><p style="margin-left:auto">待办按时间排成一天的日志</p></div>
+    <div class="devices">
+      <figure class="shot"><a href="previews/B-iphone-todos.png"><img src="previews/B-iphone-todos.png" alt="方向 B iPhone 待办" loading="lazy"></a><figcaption><b>iPhone 15 Pro</b><span>393 × 852</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-android-todos.png"><img src="previews/B-android-todos.png" alt="方向 B 安卓待办，离线状态" loading="lazy"></a><figcaption><b>Pixel 7</b><span>412 × 915</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-ipad-portrait-todos.png"><img src="previews/B-ipad-portrait-todos.png" alt="方向 B iPad 竖屏待办" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>834 × 1194</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-ipad-landscape-todos.png"><img src="previews/B-ipad-landscape-todos.png" alt="方向 B iPad 横屏待办" loading="lazy"></a><figcaption><b>iPad Pro 11″</b><span>1194 × 834</span></figcaption></figure>
+    </div>
+
+    <div class="rowhead"><h3>正文与同步</h3><p>同一套组件的另外五个状态</p></div>
+    <div class="states">
+      <figure class="shot"><a href="previews/B-iphone-note.png"><img src="previews/B-iphone-note.png" alt="方向 B 笔记正文" loading="lazy"></a><figcaption><b>笔记正文</b><span>宋体正文与页脚</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-iphone-task.png"><img src="previews/B-iphone-task.png" alt="方向 B 任务详情" loading="lazy"></a><figcaption><b>任务详情</b><span>字段、备注与子任务</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-sync.png"><img src="previews/B-sync.png" alt="方向 B 同步账本" loading="lazy"></a><figcaption><b>同步账本</b><span>纸页上的设备清单</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-conflict.png"><img src="previews/B-conflict.png" alt="方向 B 版本冲突" loading="lazy"></a><figcaption><b>版本冲突</b><span>两个版本并排</span></figcaption></figure>
+      <figure class="shot"><a href="previews/B-install.png"><img src="previews/B-install.png" alt="方向 B 添加到主屏幕" loading="lazy"></a><figcaption><b>添加到主屏幕</b><span>安装说明</span></figcaption></figure>
+    </div>
+  </section>
+</div>
+
+<section class="sync" id="sync">
+  <div class="wrap">
+      <p class="kicker">跨设备 · 同步模型</p>
+      <h2>同步不是一句「已同步」</h2>
+      <p class="intro">现有 Notes 的保存已经会比对从磁盘读到的修订号，Todos 也以原子写入保护本地文档。搬到 PWA 后，把同一套谨慎延伸到设备之间：先写本机，再排队上传，最后按版本比对。</p>
+      <div class="steps">
+        <article><div class="n">01</div><h3>写本机</h3><p>编辑立即更新本机草稿；网络失败只改变页眉状态，不阻塞输入。顶部保留“离线 · 3 处”的提示与入口。</p></article>
+        <article><div class="n">02</div><h3>排队上传</h3><p>同步账本列出设备、最后同步时间和待上传条目；失败可重试，不丢修改。</p></article>
+        <article><div class="n">03</div><h3>对版本</h3><p>两端改了同一篇笔记时不自动合并，把“本机 / 云端”并排摆出来，让人选择保留哪一份。</p></article>
+      </div>
+      <div class="synctable">
+        <div class="tr th"><span>状态</span><span>界面文案</span><span>界面上发生什么</span></div>
+        <div class="tr"><b>已同步</b><span class="mono">已同步</span><span>页眉绿色胶囊；同步账本显示 3 台设备与 09:41。</span></div>
+        <div class="tr"><b>离线</b><span class="mono">离线 · 3 处</span><span>琥珀色胶囊 + 一条提示带；条目留在本机队列。</span></div>
+        <div class="tr"><b>传输中</b><span class="mono">同步中</span><span>胶囊换成旋转图标；不挡住当前编辑。</span></div>
+        <div class="tr"><b>冲突</b><span class="mono">1 处冲突</span><span>红色胶囊 + 提示带；打开版本选择，不自动覆盖。</span></div>
+      </div>
+    <p class="note"><b>实现前要确认的假设：</b>每条笔记与待办各自带修订号；服务端按版本比对；冲突不自动合并。iOS 上的 Web Push 需要先“添加到主屏幕”，后台同步与推送时机也受系统限制，因此界面只承诺“已保存到本机”，不承诺实时。</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section class="foot">
+    <div>
+      <h3>怎么查看</h3>
+      <p>直接在浏览器打开 <a href="index.html"><b>index.html</b></a> 看总览；<a href="demo.html"><b>demo.html</b></a> 可以切换方向、设备与笔记/待办，点击原型里的笔记、任务、同步胶囊也会更新状态。</p>
+      <p style="margin-top:12px">所有截图都是 1× CSS 像素；样例内容、9:41 与同步状态均为演示，没有连接后端。</p>
+    </div>
+    <div>
+      <h3>文件</h3>
+      <ul>
+        <li><b>app.html</b><span>可交互原型</span></li>
+        <li><b>app.css</b><span>两套令牌与布局</span></li>
+        <li><b>app.js</b><span>样例数据与状态</span></li>
+        <li><b>previews/</b><span>26 张 PNG</span></li>
+        <li><b>README.md</b><span>功能对照与假设</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>对照</h3>
+      <p>现有 <a href="../../docs/features/notes.md"><b>Notes</b></a> 与 <a href="../../docs/features/todos.md"><b>Local Todos</b></a> 的功能在 README 里逐项映射到移动端；未出现的桌面能力（全局快捷键、Snippets、启动器）在手机上不成立，因此没有搬。</p>
+    </div>
+  </section>
+
+  <div class="end">
+    <span>Tinycast Pocket · 笔记与待办 PWA 原型</span>
+    <span>方向 A / B · iPhone · Android · iPad · 2026.11</span>
+  </div>
+</div>
+</body>
+</html>

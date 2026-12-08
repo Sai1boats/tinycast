@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tinycast Sync PWA — ui-styling + design-system · Edition 3A: Zinc Precision Dark</title>
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--s-canvas);
+    color: var(--s-foreground);
+    font-family: var(--p-font-sans);
+    -webkit-font-smoothing: antialiased;
+    padding: 28px 36px 36px;
+  }
+  .board { width: 1888px; margin: 0 auto; }
+
+  .board-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 22px; border-radius: var(--card-radius);
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    margin-bottom: 24px;
+  }
+  .skill-badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: var(--badge-radius); background: var(--s-accent-soft);
+    border: 1px solid var(--s-ring); color: var(--s-accent-fg);
+    font-size: 11.5px; font-weight: 600; font-family: var(--p-font-mono);
+  }
+  .bh-title { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; margin-top: 6px; }
+  .bh-sub { font-size: 13px; color: var(--s-foreground-muted); margin-top: 2px; }
+  .token-chips { display: flex; gap: 8px; }
+  .tchip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px;
+    border-radius: var(--p-radius-sm); background: var(--s-muted); border: 1px solid var(--s-border);
+    font-family: var(--p-font-mono); font-size: 11px; color: var(--s-foreground-muted);
+  }
+  .tchip i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+  .stage { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
+  .device-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .device-caption { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 0 8px; font-size: 12.5px; line-height: 1.35; }
+  .device-caption strong { color: var(--s-foreground); }
+  .device-dim { font-family: var(--p-font-mono); font-size: 11px; color: var(--s-foreground-subtle); }
+
+  /* Bezels */
+  .iphone-bezel {
+    width: 372px; height: 780px; padding: 11px; border-radius: 46px; background: #000;
+    border: 1px solid var(--s-border-strong); box-shadow: var(--s-shadow); overflow: hidden;
+  }
+  .iphone-viewport {
+    width: 390px; height: 844px; transform: scale(0.8974); transform-origin: top left;
+    border-radius: 36px; overflow: hidden; background: var(--s-background);
+    display: flex; flex-direction: column; position: relative;
+  }
+  .android-bezel {
+    width: 376px; height: 780px; padding: 10px; border-radius: 32px; background: #000;
+    border: 1px solid var(--s-border-strong); box-shadow: var(--s-shadow); overflow: hidden;
+  }
+  .android-viewport {
+    width: 412px; height: 882px; transform: scale(0.864); transform-origin: top left;
+    border-radius: 24px; overflow: hidden; background: var(--s-background);
+    display: flex; flex-direction: column; position: relative;
+  }
+  .ipad-bezel {
+    width: 1084px; height: 780px; padding: 12px; border-radius: 26px; background: #000;
+    border: 1px solid var(--s-border-strong); box-shadow: var(--s-shadow); overflow: hidden;
+  }
+  .ipad-viewport {
+    width: 1060px; height: 756px; border-radius: 16px; overflow: hidden; background: var(--s-background);
+    display: flex; flex-direction: column; position: relative;
+  }
+
+  svg.ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  svg.ico-sm { width: 13px; height: 13px; }
+
+  .ios-status { height: 48px; padding: 14px 24px 0; display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; position: relative; }
+  .island { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 104px; height: 28px; border-radius: 99px; background: #000; border: 1px solid #1f1f23; }
+  .and-status { height: 36px; padding: 8px 18px 0; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--s-foreground-muted); position: relative; }
+  .punch { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #000; border: 1px solid #222; }
+  .ipad-status { height: 28px; padding: 0 18px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--s-foreground-subtle); background: var(--s-muted); border-bottom: 1px solid var(--s-border); }
+
+  /* shadcn/ui Primitives */
+  .sh-badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--badge-radius);
+    font-size: 11px; font-weight: 600; border: 1px solid var(--s-border); background: var(--s-elevated); color: var(--s-foreground-muted);
+  }
+  .sh-badge.success { background: var(--s-success-soft); border-color: rgba(16,185,129,0.28); color: var(--s-success); }
+  .sh-badge.accent { background: var(--s-accent-soft); border-color: var(--s-ring); color: var(--s-accent-fg); }
+  .sh-badge.danger { background: var(--s-destructive-soft); border-color: rgba(244,63,94,0.28); color: var(--s-destructive); }
+
+  .sh-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px; padding: 0 12px; border-radius: var(--btn-radius);
+    font-size: 12.5px; font-weight: 550; border: 1px solid var(--s-border);
+    background: var(--btn-secondary-bg); color: var(--btn-secondary-fg);
+  }
+  .sh-btn.primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); border-color: transparent; }
+
+  .sh-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--card-radius); padding: 12px 14px;
+  }
+  .sh-input {
+    height: 36px; padding: 0 11px; border-radius: var(--input-radius);
+    background: var(--input-bg); border: 1px solid var(--input-border);
+    display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--s-foreground-subtle);
+  }
+  .kbd {
+    padding: 1px 5px; border-radius: 4px; background: var(--s-elevated); border: 1px solid var(--s-border);
+    font-family: var(--p-font-mono); font-size: 10.5px; color: var(--s-foreground-muted);
+  }
+
+  /* iPhone: shadcn Todos + Bottom Sheet Drawer */
+  .sh-mhead { padding: 8px 16px 10px; display: flex; align-items: center; justify-content: space-between; }
+  .sh-tabs {
+    margin: 0 16px 10px; padding: 3px; border-radius: var(--p-radius-md);
+    background: var(--s-muted); border: 1px solid var(--s-border);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+  }
+  .sh-tab {
+    text-align: center; padding: 6px 0; border-radius: 6px; font-size: 12px; font-weight: 550; color: var(--s-foreground-muted);
+  }
+  .sh-tab.active { background: var(--s-elevated); color: var(--s-foreground); }
+
+  .sh-list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+  .sh-task {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--p-radius-md);
+    padding: 11px 12px; display: flex; align-items: flex-start; gap: 10px;
+  }
+  .sh-task.ring { border-color: var(--s-accent); box-shadow: 0 0 0 2px var(--s-ring); }
+  .sh-chk {
+    width: 17px; height: 17px; border-radius: 4px; border: 1.5px solid var(--s-border-strong);
+    margin-top: 1px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .sh-chk.done { background: var(--s-primary); border-color: var(--s-primary); color: var(--s-primary-foreground); }
+  .sh-chk.high { border-color: var(--s-destructive); }
+
+  /* Mobile Radix Drawer (Task Inspector Sheet) */
+  .sh-drawer {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: var(--card-bg); border-top: 1px solid var(--s-border-strong);
+    border-radius: 20px 20px 0 0; padding: 10px 18px 20px;
+    box-shadow: 0 -14px 40px rgba(0,0,0,0.55);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .drawer-handle { width: 38px; height: 4px; border-radius: 99px; background: var(--s-border-strong); margin: 0 auto 2px; }
+
+  /* Android: Command Palette (⌘K) + Sync Health Panel */
+  .cmd-dialog {
+    margin: 10px 16px 12px; border-radius: var(--card-radius);
+    background: var(--card-bg); border: 1px solid var(--s-border-strong); overflow: hidden;
+  }
+  .cmd-input {
+    padding: 11px 14px; border-bottom: 1px solid var(--s-border);
+    display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--s-foreground);
+  }
+  .cmd-group { padding: 8px; }
+  .cmd-glabel { font-size: 10.5px; font-weight: 600; color: var(--s-foreground-subtle); padding: 4px 8px; }
+  .cmd-row {
+    padding: 8px 9px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; color: var(--s-foreground-muted);
+  }
+  .cmd-row.active { background: var(--s-elevated); color: var(--s-foreground); }
+
+  /* iPad 3-Column shadcn Dashboard */
+  .ip-bar {
+    height: 48px; padding: 0 18px; border-bottom: 1px solid var(--s-border); background: var(--s-surface);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ip-grid { flex: 1; display: grid; grid-template-columns: 224px 1fr 296px; min-height: 0; }
+  .ip-side {
+    background: var(--s-muted); border-right: 1px solid var(--s-border);
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .ip-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 9px; border-radius: var(--p-radius-sm); font-size: 13px; color: var(--s-foreground-muted);
+  }
+  .ip-nav.active { background: var(--nav-active-bg); color: var(--s-foreground); font-weight: 600; }
+  .ip-main { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .ip-insp {
+    background: var(--s-muted); border-left: 1px solid var(--s-border);
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .prog-bar { height: 5px; border-radius: 99px; background: var(--s-elevated); overflow: hidden; }
+  .prog-bar i { display: block; height: 100%; background: var(--s-accent); }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="board-header">
+    <div>
+      <span class="skill-badge">SKILL 03 · ui-styling + design-system (tokens.css)</span>
+      <div class="bh-title">Edition 3A — Zinc Precision Dark（shadcn/ui + 三层 Token 架构深色版）</div>
+      <div class="bh-sub">完整引入 tokens.css（Primitive → Semantic → Component），采用 Radix/shadcn 可访问组件体系：Command 搜索、Drawer 详情抽屉、Badge 同步状态</div>
+    </div>
+    <div class="token-chips">
+      <span class="tchip"><i style="background:#09090B;border:1px solid #3f3f46"></i>--s-background</span>
+      <span class="tchip"><i style="background:#18181B"></i>--card-bg</span>
+      <span class="tchip"><i style="background:#27272A"></i>--s-border</span>
+      <span class="tchip"><i style="background:#863BFF"></i>--s-accent</span>
+      <span class="tchip"><i style="background:#10B981"></i>--s-success</span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 1. iPhone: Todos + Radix Bottom Sheet Drawer -->
+    <section class="device-col">
+      <div class="iphone-bezel">
+        <div class="iphone-viewport">
+          <div class="ios-status"><span>9:41</span><div class="island"></div><span style="font-size:11px;color:var(--s-foreground-muted)">5G 93%</span></div>
+          <div class="sh-mhead">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong style="font-size:20px;letter-spacing:-0.02em;">今天</strong>
+              <span class="sh-badge">2/5</span>
+            </div>
+            <span class="sh-badge success">● 已同步</span>
+          </div>
+          <div class="sh-tabs">
+            <span class="sh-tab">收件箱</span>
+            <span class="sh-tab active">今天</span>
+            <span class="sh-tab">排期</span>
+            <span class="sh-tab">项目</span>
+          </div>
+
+          <div class="sh-list">
+            <div class="sh-task ring">
+              <div class="sh-chk high"></div>
+              <div style="flex:1">
+                <div style="font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;">
+                  <span>完成端到端同步协议草案</span>
+                  <span class="sh-badge accent" style="font-family:var(--p-font-mono)">18:42</span>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:6px;">
+                  <span class="sh-badge">今天 18:00</span>
+                  <span class="sh-badge">2/4 番茄</span>
+                  <span class="sh-badge">1/2 子任务</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sh-task">
+              <div class="sh-chk high"></div>
+              <div style="flex:1">
+                <div style="font-size:13.5px;font-weight:550;">验证 iOS Safari 添加到主屏幕通知</div>
+                <div style="display:flex;gap:6px;margin-top:6px;">
+                  <span class="sh-badge danger">昨天 18:00 逾期</span>
+                  <span class="sh-badge">产品设计</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sh-task" style="opacity:0.55">
+              <div class="sh-chk done"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:10px;height:10px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div>
+              <div style="font-size:13.5px;text-decoration:line-through;color:var(--s-foreground-muted)">梳理本地 todos.json 数据结构</div>
+            </div>
+          </div>
+
+          <!-- Radix Drawer / Mobile Inspector Sheet -->
+          <div class="sh-drawer">
+            <div class="drawer-handle"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11.5px;color:var(--s-foreground-subtle);font-weight:600;">任务详情 · Drawer</span>
+              <span class="sh-badge accent">Tinycast 同步</span>
+            </div>
+            <div style="font-size:16px;font-weight:650;">完成端到端同步协议草案</div>
+            <div class="sh-card" style="background:var(--s-muted);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:11px;color:var(--s-foreground-muted)">番茄专注 · 2/4 已完成</div>
+                <div style="font-family:var(--p-font-mono);font-size:20px;font-weight:700;margin-top:2px;">18:42</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <span class="sh-btn primary" style="height:30px;">暂停</span>
+                <span class="sh-btn" style="height:30px;">跳过</span>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+              <span class="sh-btn" style="height:28px;font-size:11.5px;">无</span>
+              <span class="sh-btn" style="height:28px;font-size:11.5px;">低</span>
+              <span class="sh-btn" style="height:28px;font-size:11.5px;">中</span>
+              <span class="sh-btn" style="height:28px;font-size:11.5px;border-color:var(--s-destructive);color:var(--s-destructive);">高优</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <span class="sh-btn" style="height:30px;font-size:11.5px;">30 分钟后</span>
+              <span class="sh-btn" style="height:30px;font-size:11.5px;border-color:var(--s-accent);color:var(--s-accent-fg);">今晚 18:00</span>
+            </div>
+            <div style="width:124px;height:4px;border-radius:99px;background:var(--s-border-strong);margin:2px auto 0;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="device-caption">
+        <strong>iPhone · 待办 + Radix Sheet 详情抽屉</strong>
+        <span class="device-dim">390 × 844 · 完整映射桌面端 Inspector</span>
+      </div>
+    </section>
+
+    <!-- 2. Android: Command Search (⌘K) + Multi-Device Sync Center -->
+    <section class="device-col">
+      <div class="android-bezel">
+        <div class="android-viewport">
+          <div class="and-status"><span>9:41</span><div class="punch"></div><span>Wi-Fi 89%</span></div>
+          <div style="padding:10px 16px 4px;display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:19px;">全局检索与同步</strong>
+            <span class="sh-badge success">● 在线</span>
+          </div>
+
+          <!-- shadcn Command Palette -->
+          <div class="cmd-dialog">
+            <div class="cmd-input">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <span>同步</span>
+              <span style="margin-left:auto" class="kbd">⌘K</span>
+            </div>
+            <div class="cmd-group">
+              <div class="cmd-glabel">笔记 (Markdown)</div>
+              <div class="cmd-row active">
+                <span style="display:flex;align-items:center;gap:7px;"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/></svg>PWA 同步架构方案.md</span>
+                <span class="sh-badge accent">#sync</span>
+              </div>
+              <div class="cmd-row">
+                <span style="display:flex;align-items:center;gap:7px;"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/></svg>离线冲突处理备忘.md</span>
+                <span style="font-size:11px;">昨天</span>
+              </div>
+              <div class="cmd-glabel" style="margin-top:6px;">待办任务</div>
+              <div class="cmd-row">
+                <span>完成端到端同步协议草案</span>
+                <span class="sh-badge danger">高优</span>
+              </div>
+              <div class="cmd-row">
+                <span>测试安卓 Service Worker 同步队列</span>
+                <span class="sh-badge">今天</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sync Devices & Offline Queue Card -->
+          <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;">
+            <div class="sh-card" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:13.5px;">已连接设备 (4)</strong>
+                <span class="sh-btn" style="height:26px;font-size:11px;">立即同步</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+                <div style="display:flex;justify-content:space-between;"><span>MacBook Pro · 原生端</span><span style="color:var(--s-success)">刚刚</span></div>
+                <div style="display:flex;justify-content:space-between;"><span>iPhone 16 Pro · PWA</span><span style="color:var(--s-foreground-muted)">2 分钟前</span></div>
+                <div style="display:flex;justify-content:space-between;"><span>Pixel 9 · 当前设备</span><span style="color:var(--s-accent-fg)">已安装主屏</span></div>
+                <div style="display:flex;justify-content:space-between;"><span>iPad Air · PWA</span><span style="color:var(--s-foreground-muted)">6 分钟前</span></div>
+              </div>
+            </div>
+
+            <div class="sh-card" style="display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                <strong>离线缓存与附件空间</strong>
+                <span style="font-family:var(--p-font-mono);color:var(--s-foreground-muted)">18.4 MB / 256 MB</span>
+              </div>
+              <div class="prog-bar"><i style="width:18%"></i></div>
+              <div style="font-size:11.5px;color:var(--s-foreground-muted);">14 篇 Markdown · 28 条待办 · 6 张本地图片已缓存，支持完全离线读写</div>
+            </div>
+          </div>
+
+          <div style="position:absolute;left:0;right:0;bottom:0;background:var(--s-surface);border-top:1px solid var(--s-border);padding:6px 12px 10px;">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:11px;color:var(--s-foreground-muted);">
+              <div style="padding:6px 0;">待办</div>
+              <div style="padding:6px 0;">笔记</div>
+              <div style="padding:6px 0;">专注</div>
+              <div style="padding:6px 0;color:var(--s-accent-fg);font-weight:650;">同步</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="device-caption">
+        <strong>Android · Command ⌘K 全局检索 + 同步中心</strong>
+        <span class="device-dim">412 × 915 · 展示多端设备与离线缓存状态</span>
+      </div>
+    </section>
+
+    <!-- 3. iPad: Full shadcn/ui 3-Column Workspace -->
+    <section class="device-col">
+      <div class="ipad-bezel">
+        <div class="ipad-viewport">
+          <div class="ipad-status"><span>9:41 · 周一 11月30日</span><span>Tinycast Sync PWA · shadcn/ui + 3-Layer Tokens</span><span>Wi-Fi · 100%</span></div>
+          <div class="ip-bar">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:22px;height:22px;border-radius:6px;background:var(--s-accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">T</span>
+              <strong style="font-size:14px;">Tinycast</strong>
+              <span class="sh-badge">3 番茄 · 75m</span>
+            </div>
+            <div class="sh-input" style="width:280px;height:32px;font-size:12px;">
+              <span style="display:flex;align-items:center;gap:6px;"><svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>搜索笔记、任务或命令…</span>
+              <span class="kbd">⌘K</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="sh-badge success">● 4 设备同步</span>
+              <span class="sh-btn primary" style="height:30px;font-size:12px;">+ 新建</span>
+            </div>
+          </div>
+
+          <div class="ip-grid">
+            <aside class="ip-side">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:8px;background:var(--s-background);border:1px solid var(--s-border);">
+                <span style="text-align:center;padding:5px;border-radius:6px;background:var(--s-elevated);font-size:12px;font-weight:600;">待办</span>
+                <span style="text-align:center;padding:5px;border-radius:6px;font-size:12px;color:var(--s-foreground-muted);">笔记</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <div class="ip-nav"><span>收件箱</span><span class="kbd">4</span></div>
+                <div class="ip-nav active"><span>今天</span><span class="kbd">3</span></div>
+                <div class="ip-nav"><span>已排期</span><span class="kbd">5</span></div>
+                <div class="ip-nav"><span>全部</span><span class="kbd">11</span></div>
+              </div>
+              <div style="height:1px;background:var(--s-border)"></div>
+              <div style="font-size:11px;font-weight:600;color:var(--s-foreground-subtle);padding:0 8px;display:flex;justify-content:space-between;"><span>项目</span><span>+</span></div>
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <div class="ip-nav"><span style="display:flex;align-items:center;gap:7px;"><i style="width:7px;height:7px;border-radius:50%;background:#38BDF8"></i>Tinycast 同步</span><span style="font-size:11px;">4</span></div>
+                <div class="ip-nav"><span style="display:flex;align-items:center;gap:7px;"><i style="width:7px;height:7px;border-radius:50%;background:#A78BFA"></i>产品设计</span><span style="font-size:11px;">3</span></div>
+                <div class="ip-nav"><span style="display:flex;align-items:center;gap:7px;"><i style="width:7px;height:7px;border-radius:50%;background:#34D399"></i>个人生活</span><span style="font-size:11px;">2</span></div>
+              </div>
+              <div class="sh-card" style="margin-top:auto;padding:11px;display:flex;flex-direction:column;gap:7px;">
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--s-foreground-muted);"><span style="color:var(--s-accent-fg);font-weight:600;">● 专注中</span><span style="font-family:var(--p-font-mono)">3 · 75m</span></div>
+                <div style="font-family:var(--p-font-mono);font-size:23px;font-weight:700;">18:42</div>
+                <div style="font-size:11.5px;color:var(--s-foreground-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">完成端到端同步协议草案</div>
+                <div class="prog-bar"><i style="width:62%"></i></div>
+                <div style="display:flex;gap:6px;"><span class="sh-btn" style="flex:1;height:26px;font-size:11.5px;">暂停</span><span class="sh-btn" style="height:26px;font-size:11.5px;">跳过</span></div>
+              </div>
+            </aside>
+
+            <section class="ip-main">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <h2 style="font-size:21px;font-weight:700;">今天</h2>
+                  <span class="sh-badge">2/5 已完成</span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <span class="sh-btn" style="height:28px;font-size:12px;">排序: 默认</span>
+                  <span class="sh-btn" style="height:28px;font-size:12px;">筛选</span>
+                </div>
+              </div>
+              <div class="prog-bar"><i style="width:40%;background:var(--s-success)"></i></div>
+
+              <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+                <div class="sh-task ring">
+                  <div class="sh-chk high"></div>
+                  <div style="flex:1">
+                    <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;">
+                      <span>完成端到端同步协议草案</span>
+                      <span class="sh-badge accent" style="font-family:var(--p-font-mono)">18:42</span>
+                    </div>
+                    <div style="display:flex;gap:6px;margin-top:6px;">
+                      <span class="sh-badge">今天 18:00</span>
+                      <span class="sh-badge accent">2/4 · 50m</span>
+                      <span class="sh-badge">Tinycast 同步</span>
+                      <span class="sh-badge">1/2 子任务</span>
+                    </div>
+                  </div>
+                </div>
+                <div style="margin-left:26px;display:flex;flex-direction:column;gap:6px;">
+                  <div class="sh-task" style="padding:8px 11px;background:var(--s-muted);"><div class="sh-chk done" style="width:15px;height:15px"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:9px;height:9px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div><span style="font-size:12.5px;text-decoration:line-through;color:var(--s-foreground-muted)">定义 Notes Markdown 冲突修订哈希</span></div>
+                  <div class="sh-task" style="padding:8px 11px;background:var(--s-muted);"><div class="sh-chk" style="width:15px;height:15px"></div><span style="font-size:12.5px;">补齐离线 IndexedDB 写入队列</span></div>
+                </div>
+                <div class="sh-task">
+                  <div class="sh-chk high"></div>
+                  <div style="flex:1">
+                    <div style="font-size:14px;font-weight:550;">验证 iOS Safari 添加到主屏幕通知权限</div>
+                    <div style="display:flex;gap:6px;margin-top:6px;"><span class="sh-badge danger">昨天 18:00 逾期</span><span class="sh-badge">产品设计</span></div>
+                  </div>
+                </div>
+                <div class="sh-task">
+                  <div class="sh-chk"></div>
+                  <div style="flex:1">
+                    <div style="font-size:14px;font-weight:550;">整理 PWA 多端图标与启动屏尺寸</div>
+                    <div style="display:flex;gap:6px;margin-top:6px;"><span class="sh-badge">明天 09:00</span><span class="sh-badge">个人生活</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sh-input" style="height:42px;padding:0 12px;">
+                <span>输入任务标题，按 Enter 加入「今天」…</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="sh-badge">高优</span>
+                  <span class="sh-badge accent">今晚 18:00</span>
+                  <span class="sh-btn primary" style="height:28px;font-size:12px;">添加</span>
+                </div>
+              </div>
+            </section>
+
+            <aside class="ip-insp">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:11.5px;font-weight:600;color:var(--s-foreground-subtle);">Inspector</span>
+                <span class="sh-btn" style="height:26px;font-size:11.5px;">标记完成</span>
+              </div>
+              <div style="font-size:15.5px;font-weight:650;line-height:1.35;">完成端到端同步协议草案</div>
+              <div class="sh-card" style="display:flex;flex-direction:column;gap:8px;padding:11px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;"><span>番茄预计</span><strong style="font-family:var(--p-font-mono)">2 / 4 (50m)</strong></div>
+                <span class="sh-btn primary" style="height:30px;font-size:12px;">暂停专注</span>
+              </div>
+              <div class="sh-card" style="padding:11px;font-size:12px;color:var(--s-foreground-muted);line-height:1.55;">
+                保持与 Mac 端 todos.json 相同 UUID，冲突时以更新时间为准并保留可撤销日志。
+              </div>
+              <div>
+                <div style="font-size:11px;color:var(--s-foreground-subtle);margin-bottom:6px;">优先级</div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;">
+                  <span class="sh-btn" style="height:26px;font-size:11px;">无</span>
+                  <span class="sh-btn" style="height:26px;font-size:11px;">低</span>
+                  <span class="sh-btn" style="height:26px;font-size:11px;">中</span>
+                  <span class="sh-btn" style="height:26px;font-size:11px;border-color:var(--s-destructive);color:var(--s-destructive);">高</span>
+                </div>
+              </div>
+              <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--s-border);display:flex;justify-content:space-between;font-size:11.5px;">
+                <span style="color:var(--s-success)">● 云端同步正常</span>
+                <span style="color:var(--s-destructive);font-weight:600;">删除</span>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+      <div class="device-caption">
+        <strong>iPad · shadcn/ui 3 栏工作台（深色 Token）</strong>
+        <span class="device-dim">1024 × 768 · data-theme="dark"</span>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

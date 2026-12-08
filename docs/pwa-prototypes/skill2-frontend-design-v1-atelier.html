@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tinycast Sync PWA — frontend-design · Edition 2A: Graphite Atelier</title>
+<style>
+  :root {
+    --inkwell: #101215;
+    --plate: #171A1F;
+    --rail: #13161A;
+    --lift: #21252D;
+    --rule: #282D37;
+    --chalk: #E9EDF3;
+    --chalk-2: #9AA3B2;
+    --chalk-3: #646D7D;
+    --cobalt: #3B7BFF;
+    --cobalt-wash: rgba(59, 123, 255, 0.14);
+    --emerald: #28B879;
+    --crimson: #E05252;
+    --amber: #E5A93B;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0B0D10;
+    color: var(--chalk);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    padding: 28px 36px 36px;
+  }
+  .board { width: 1888px; margin: 0 auto; }
+
+  /* Architectural Header — no decorative gradient, crisp structural border */
+  .board-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 24px; background: var(--inkwell);
+    border: 1px solid var(--rule); border-left: 4px solid var(--cobalt);
+    margin-bottom: 24px;
+  }
+  .tag-skill {
+    display: inline-block; padding: 4px 10px; background: var(--cobalt-wash);
+    color: #82ADFF; font-size: 12px; font-weight: 600; border: 1px solid rgba(59,123,255,0.3);
+  }
+  .bh-title { font-size: 21px; font-weight: 650; letter-spacing: -0.025em; margin-top: 6px; }
+  .bh-sub { font-size: 13px; color: var(--chalk-2); margin-top: 3px; }
+  .swatches { display: flex; gap: 8px; }
+  .sw {
+    display: flex; align-items: center; gap: 6px; padding: 5px 9px;
+    border: 1px solid var(--rule); background: var(--plate); font-size: 11px; color: var(--chalk-2);
+    font-family: var(--font-mono);
+  }
+  .sw i { width: 10px; height: 10px; display: inline-block; }
+
+  .stage { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
+  .device-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .device-caption { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 0 8px; font-size: 12.5px; line-height: 1.35; }
+  .device-caption strong { color: var(--chalk); }
+  .device-dim { font-family: var(--font-mono); font-size: 11px; color: var(--chalk-3); }
+
+  /* Bezels */
+  .iphone-bezel {
+    width: 372px; height: 780px; padding: 11px; border-radius: 46px; background: #07080A;
+    border: 1px solid var(--rule); overflow: hidden;
+  }
+  .iphone-viewport {
+    width: 390px; height: 844px; transform: scale(0.8974); transform-origin: top left;
+    border-radius: 36px; overflow: hidden; background: var(--inkwell);
+    display: flex; flex-direction: column; position: relative;
+  }
+  .android-bezel {
+    width: 376px; height: 780px; padding: 10px; border-radius: 32px; background: #07080A;
+    border: 1px solid var(--rule); overflow: hidden;
+  }
+  .android-viewport {
+    width: 412px; height: 882px; transform: scale(0.864); transform-origin: top left;
+    border-radius: 24px; overflow: hidden; background: var(--inkwell);
+    display: flex; flex-direction: column; position: relative;
+  }
+  .ipad-bezel {
+    width: 1084px; height: 780px; padding: 12px; border-radius: 26px; background: #07080A;
+    border: 1px solid var(--rule); overflow: hidden;
+  }
+  .ipad-viewport {
+    width: 1060px; height: 756px; border-radius: 16px; overflow: hidden; background: var(--inkwell);
+    display: flex; flex-direction: column; position: relative;
+  }
+
+  svg.ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  svg.ico-sm { width: 13px; height: 13px; }
+
+  .ios-status {
+    height: 48px; padding: 14px 24px 0; display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; font-weight: 600; position: relative; flex-shrink: 0;
+  }
+  .island { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 106px; height: 28px; border-radius: 99px; background: #000; }
+  .and-status {
+    height: 36px; padding: 8px 18px 0; display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--chalk-2); position: relative; flex-shrink: 0;
+  }
+  .punch { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 15px; height: 15px; border-radius: 50%; background: #000; }
+  .ipad-status {
+    height: 28px; padding: 0 18px; display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--chalk-3); background: var(--rail); border-bottom: 1px solid var(--rule);
+  }
+
+  /* Architectural Lists (no shadow cards, hairline dividers, bold cobalt selection bar) */
+  .hero-band {
+    padding: 12px 20px 14px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: flex-end; justify-content: space-between;
+  }
+  .hero-band h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
+  .hero-stat { font-size: 12px; color: var(--chalk-2); display: flex; align-items: center; gap: 8px; }
+  .sync-live { color: var(--emerald); display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; }
+  .sync-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
+
+  .focus-strip {
+    background: var(--plate); border-bottom: 1px solid var(--rule);
+    border-left: 3px solid var(--cobalt);
+    padding: 10px 18px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .fs-time { font-family: var(--font-mono); font-size: 20px; font-weight: 650; color: var(--chalk); }
+  .fs-btn {
+    padding: 5px 11px; background: var(--cobalt); color: #fff; font-size: 12px; font-weight: 600; border: none; border-radius: 4px;
+  }
+
+  .scope-tabs {
+    display: flex; border-bottom: 1px solid var(--rule); padding: 0 16px; gap: 18px;
+  }
+  .st {
+    padding: 10px 0; font-size: 13px; color: var(--chalk-3); border-bottom: 2px solid transparent; font-weight: 500;
+  }
+  .st.active { color: var(--chalk); border-bottom-color: var(--cobalt); font-weight: 600; }
+
+  .arch-list { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .arch-row {
+    padding: 13px 20px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: flex-start; gap: 12px; position: relative;
+  }
+  .arch-row.active { background: var(--plate); }
+  .arch-row.active::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cobalt);
+  }
+  .sq-chk {
+    width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--chalk-3);
+    margin-top: 2px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .sq-chk.high { border-color: var(--crimson); }
+  .sq-chk.done { background: var(--emerald); border-color: var(--emerald); color: #0B0D10; }
+  .ar-title { font-size: 14.5px; font-weight: 550; line-height: 1.35; }
+  .ar-meta { display: flex; gap: 12px; margin-top: 5px; font-size: 12px; color: var(--chalk-2); }
+  .ar-overdue { color: var(--crimson); }
+  .ar-sub {
+    padding: 8px 20px 8px 50px; border-bottom: 1px solid rgba(40,45,55,0.6);
+    display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--chalk-2); background: rgba(23,26,31,0.55);
+  }
+
+  .mobile-dock {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: var(--rail); border-top: 1px solid var(--rule);
+  }
+  .dock-compose {
+    padding: 10px 16px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .dock-tabs {
+    height: 54px; display: grid; grid-template-columns: repeat(4, 1fr);
+  }
+  .dt {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 11px; color: var(--chalk-3); border-top: 2px solid transparent;
+  }
+  .dt.active { color: var(--chalk); border-top-color: var(--cobalt); }
+  .home-bar { width: 126px; height: 4px; border-radius: 99px; background: var(--rule); margin: 2px auto 8px; }
+
+  /* Android Editorial Raw-on-Caret Note */
+  .and-head {
+    height: 54px; padding: 0 16px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .md-body { flex: 1; padding: 18px 22px 130px; overflow-y: auto; scrollbar-width: none; }
+  .md-title { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 12px; }
+  .md-caret-line {
+    background: var(--plate); border-left: 2.5px solid var(--cobalt);
+    padding: 8px 12px; margin: 10px -12px; font-family: var(--font-mono); font-size: 13px; color: var(--chalk);
+  }
+  .md-caret-line em { color: #82ADFF; font-style: normal; }
+  .md-text { font-size: 14.5px; line-height: 1.68; color: #C9D1DE; margin-bottom: 12px; }
+  .md-check-row {
+    display: flex; align-items: center; gap: 10px; padding: 7px 0;
+    border-bottom: 1px solid rgba(40,45,55,0.65); font-size: 14px;
+  }
+  .md-code {
+    margin: 12px 0; padding: 12px 14px; background: var(--rail); border: 1px solid var(--rule);
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.6; color: #BAC4D6;
+  }
+  .fmt-bar {
+    padding: 8px 14px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center;
+    background: var(--plate);
+  }
+  .fmt-group { display: flex; gap: 6px; }
+  .fb {
+    padding: 5px 9px; border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--chalk-2);
+    background: transparent; border: 1px solid transparent;
+  }
+  .fb.lit { background: var(--cobalt-wash); color: #82ADFF; border-color: rgba(59,123,255,0.35); }
+
+  /* iPad: Bold Architectural Dual-Canvas Split (Notes + Todos Simultaneously!) */
+  .ipad-bar {
+    height: 48px; padding: 0 20px; border-bottom: 1px solid var(--rule); background: var(--rail);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ipad-grid { flex: 1; display: grid; grid-template-columns: 204px 1fr 336px; min-height: 0; }
+  .ip-rail {
+    background: var(--rail); border-right: 1px solid var(--rule);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .rail-sec { padding: 14px 14px 10px; border-bottom: 1px solid var(--rule); }
+  .rail-head { font-size: 12px; font-weight: 600; color: var(--chalk-3); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .rail-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 9px; border-radius: 4px; font-size: 13px; color: var(--chalk-2); margin-bottom: 2px;
+  }
+  .rail-item.active { background: var(--lift); color: var(--chalk); border-left: 2.5px solid var(--cobalt); font-weight: 600; }
+  .rail-item span.n { font-family: var(--font-mono); font-size: 11px; color: var(--chalk-3); }
+
+  .ip-note-pane {
+    background: var(--inkwell); border-right: 1px solid var(--rule);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .pane-head {
+    height: 44px; padding: 0 24px; border-bottom: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--chalk-2);
+  }
+  .ip-note-scroll { flex: 1; padding: 26px 32px; overflow-y: auto; scrollbar-width: none; }
+  .ip-todo-pane {
+    background: var(--plate); display: flex; flex-direction: column; min-height: 0;
+  }
+  .ip-todo-scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .ip-todo-foot {
+    padding: 12px 16px; border-top: 1px solid var(--rule); background: var(--rail);
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="board-header">
+    <div>
+      <span class="tag-skill">SKILL 02 · frontend-design</span>
+      <div class="bh-title">Edition 2A — Graphite Atelier（建筑网格双画布工作台）</div>
+      <div class="bh-sub">去卡片化、零软阴影、以 1px 建筑标线划分功能域，单一钴蓝焦点轴贯穿全端；iPad 创新采用「笔记 + 待办」同屏双画布协同排版</div>
+    </div>
+    <div class="swatches">
+      <span class="sw"><i style="background:#101215;border:1px solid #444"></i>Inkwell #101215</span>
+      <span class="sw"><i style="background:#171A1F"></i>Plate #171A1F</span>
+      <span class="sw"><i style="background:#3B7BFF"></i>Cobalt #3B7BFF</span>
+      <span class="sw"><i style="background:#28B879"></i>Signal #28B879</span>
+      <span class="sw"><i style="background:#E05252"></i>Crimson #E05252</span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 1. iPhone: Architectural Todos -->
+    <section class="device-col">
+      <div class="iphone-bezel">
+        <div class="iphone-viewport">
+          <div class="ios-status">
+            <span>9:41</span>
+            <div class="island"></div>
+            <span style="font-size:11px;color:var(--chalk-2)">5G 92%</span>
+          </div>
+          <div class="hero-band">
+            <div>
+              <h1>今天</h1>
+              <div class="hero-stat" style="margin-top:6px;">已完成 2 项，剩余 3 项</div>
+            </div>
+            <span class="sync-live"><i></i>四端实时同步</span>
+          </div>
+
+          <div class="focus-strip">
+            <div>
+              <div style="font-size:11.5px;color:#82ADFF;font-weight:600;">正在专注</div>
+              <div style="font-size:13px;color:var(--chalk);margin-top:1px;">完成端到端同步协议草案</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="fs-time">18:42</span>
+              <button class="fs-btn">暂停</button>
+            </div>
+          </div>
+
+          <div class="scope-tabs">
+            <span class="st">收件箱</span>
+            <span class="st active">今天</span>
+            <span class="st">已排期</span>
+            <span class="st">全部</span>
+          </div>
+
+          <div class="arch-list">
+            <div class="arch-row active">
+              <div class="sq-chk high"></div>
+              <div style="flex:1">
+                <div class="ar-title">完成端到端同步协议草案</div>
+                <div class="ar-meta">
+                  <span>18:00 提醒</span>
+                  <span style="color:#82ADFF">2/4 番茄</span>
+                  <span>Tinycast 同步</span>
+                </div>
+              </div>
+            </div>
+            <div class="ar-sub">
+              <div class="sq-chk done" style="width:15px;height:15px"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:10px;height:10px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div>
+              <span style="text-decoration:line-through;color:var(--chalk-3)">定义 Notes 冲突修订哈希</span>
+            </div>
+            <div class="ar-sub">
+              <div class="sq-chk" style="width:15px;height:15px"></div>
+              <span>补齐离线 IndexedDB 写入队列</span>
+            </div>
+
+            <div class="arch-row">
+              <div class="sq-chk high"></div>
+              <div style="flex:1">
+                <div class="ar-title">验证 iOS Safari 添加到主屏幕通知权限</div>
+                <div class="ar-meta">
+                  <span class="ar-overdue">昨天 18:00 已逾期</span>
+                  <span>产品设计</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="arch-row">
+              <div class="sq-chk"></div>
+              <div style="flex:1">
+                <div class="ar-title">整理 PWA 多端图标与启动屏尺寸</div>
+                <div class="ar-meta">
+                  <span>明天 09:00</span>
+                  <span>个人生活</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="padding:10px 20px;font-size:12px;color:var(--chalk-3);border-bottom:1px solid var(--rule);">已完成 2 项</div>
+            <div class="arch-row" style="opacity:0.5">
+              <div class="sq-chk done"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:10px;height:10px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div>
+              <div class="ar-title" style="text-decoration:line-through">梳理本地 todos.json 数据结构</div>
+            </div>
+          </div>
+
+          <div class="mobile-dock">
+            <div class="dock-compose">
+              <span style="font-size:13.5px;color:var(--chalk-3)">添加待办到今天…</span>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-size:12px;color:var(--chalk-2)">今晚 18:00</span>
+                <button class="fs-btn" style="padding:6px 12px;">添加</button>
+              </div>
+            </div>
+            <div class="dock-tabs">
+              <div class="dt active"><svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>待办</div>
+              <div class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>笔记</div>
+              <div class="dt"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>专注</div>
+              <div class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M20 17.58A5 5 0 0018 8h-1.26A8 8 0 104 16.25"/></svg>同步</div>
+            </div>
+            <div class="home-bar"></div>
+          </div>
+        </div>
+      </div>
+      <div class="device-caption">
+        <strong>iPhone · 建筑标线待办清单</strong>
+        <span class="device-dim">390 × 844 · 顶部专注条 + 无阴影分隔线</span>
+      </div>
+    </section>
+
+    <!-- 2. Android: Markdown Editor with Caret Raw Line Reveal -->
+    <section class="device-col">
+      <div class="android-bezel">
+        <div class="android-viewport">
+          <div class="and-status">
+            <span>9:41</span>
+            <div class="punch"></div>
+            <span>Wi-Fi 89%</span>
+          </div>
+          <div class="and-head">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              <div>
+                <div style="font-size:15px;font-weight:650;">PWA 同步架构方案.md</div>
+                <div style="font-size:11px;color:var(--emerald)">已同步至云端</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;color:var(--chalk-2)">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h15"/></svg>
+              <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/></svg>
+            </div>
+          </div>
+
+          <div class="md-body">
+            <div class="md-title">跨端同步核心目标</div>
+            <p class="md-text">
+              继续坚持存储即源文本的设计原则。每篇笔记是独立的纯 Markdown 文档，不含额外前置字段；所有设备通过内容哈希判断版本一致。
+            </p>
+
+            <!-- Active Caret Line shows raw Markdown syntax -->
+            <div class="md-caret-line">
+              <em>## </em>移动端离线同步机制<span style="display:inline-block;width:2px;height:14px;background:var(--cobalt);vertical-align:middle;margin-left:2px;"></span>
+            </div>
+
+            <p class="md-text" style="margin-top:10px;">
+              当设备离线时，改动写入本地队列并在顶栏提示待同步数量。恢复网络后按变更时间戳与 SHA-256 自动合并；若发生双端同时修改，弹出内联选择条由用户决定保留草稿或载入云端版本。
+            </p>
+
+            <div class="md-check-row">
+              <div class="sq-chk done" style="width:16px;height:16px;margin:0"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:10px;height:10px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div>
+              <span style="text-decoration:line-through;color:var(--chalk-3)">支持焦点行展开源码，失焦自动渲染</span>
+            </div>
+            <div class="md-check-row">
+              <div class="sq-chk" style="width:16px;height:16px;margin:0"></div>
+              <span>图片资源按内容哈希去重上传</span>
+            </div>
+            <div class="md-check-row">
+              <div class="sq-chk" style="width:16px;height:16px;margin:0"></div>
+              <span>支持 #标签 一键筛选笔记列表</span>
+            </div>
+
+            <div class="md-code">
+              GET /v1/sync/delta?since=rev_482<br/>
+              200 OK · 3 notes, 5 todos merged (42ms)
+            </div>
+          </div>
+
+          <div class="mobile-dock">
+            <div class="fmt-bar">
+              <div class="fmt-group">
+                <span class="fb lit">渲染</span>
+                <span class="fb">B</span>
+                <span class="fb"><i>I</i></span>
+                <span class="fb">&lt;/&gt;</span>
+                <span class="fb">待办</span>
+                <span class="fb">图片</span>
+              </div>
+              <span style="font-size:11px;font-family:var(--font-mono);color:var(--chalk-3)">1,284 字</span>
+            </div>
+            <div class="dock-tabs">
+              <div class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>待办</div>
+              <div class="dt active"><svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>笔记</div>
+              <div class="dt"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>专注</div>
+              <div class="dt"><svg class="ico" viewBox="0 0 24 24"><path d="M20 17.58A5 5 0 0018 8h-1.26A8 8 0 104 16.25"/></svg>同步</div>
+            </div>
+            <div class="home-bar" style="width:104px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="device-caption">
+        <strong>Android · 焦点行源码揭示编辑器</strong>
+        <span class="device-dim">412 × 915 · 还原 Tinycast 焦点行 Raw 特性</span>
+      </div>
+    </section>
+
+    <!-- 3. iPad: Dual-Canvas Notes + Todos Studio -->
+    <section class="device-col">
+      <div class="ipad-bezel">
+        <div class="ipad-viewport">
+          <div class="ipad-status">
+            <span>9:41 周一 11月30日</span>
+            <span>Tinycast Atelier PWA</span>
+            <span>Wi-Fi 100%</span>
+          </div>
+          <div class="ipad-bar">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="width:10px;height:10px;background:var(--cobalt);display:inline-block;"></span>
+              <strong style="font-size:14.5px;letter-spacing:-0.01em;">Tinycast Atelier</strong>
+              <span style="font-size:12px;color:var(--chalk-3);">双画布模式（笔记 + 待办同屏）</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;">
+              <span style="font-family:var(--font-mono);font-size:12px;color:#82ADFF;">专注 18:42</span>
+              <span class="sync-live"><i></i>Mac / iPhone / Android / iPad 已同步</span>
+            </div>
+          </div>
+
+          <div class="ipad-grid">
+            <!-- Left Navigation Rail -->
+            <aside class="ip-rail">
+              <div class="rail-sec">
+                <div class="rail-head"><span>待办视图</span></div>
+                <div class="rail-item"><span>收件箱</span><span class="n">4</span></div>
+                <div class="rail-item active"><span>今天</span><span class="n">3</span></div>
+                <div class="rail-item"><span>已排期</span><span class="n">5</span></div>
+                <div class="rail-item"><span>全部</span><span class="n">11</span></div>
+              </div>
+              <div class="rail-sec">
+                <div class="rail-head"><span>项目</span><span>+</span></div>
+                <div class="rail-item"><span style="display:flex;align-items:center;gap:7px;"><i style="width:7px;height:7px;background:#38BDF8;display:inline-block"></i>Tinycast 同步</span><span class="n">4</span></div>
+                <div class="rail-item"><span style="display:flex;align-items:center;gap:7px;"><i style="width:7px;height:7px;background:#A78BFA;display:inline-block"></i>产品设计</span><span class="n">3</span></div>
+                <div class="rail-item"><span style="display:flex;align-items:center;gap:7px;"><i style="width:7px;height:7px;background:#34D399;display:inline-block"></i>个人生活</span><span class="n">2</span></div>
+              </div>
+              <div class="rail-sec" style="border-bottom:none;flex:1;">
+                <div class="rail-head"><span>最近笔记</span><span>+</span></div>
+                <div class="rail-item active"><span>PWA 同步架构方案</span></div>
+                <div class="rail-item"><span>iOS 通知适配清单</span></div>
+                <div class="rail-item"><span>番茄钟联动笔记</span></div>
+                <div class="rail-item"><span>11月阅读摘录</span></div>
+              </div>
+            </aside>
+
+            <!-- Center Canvas: Markdown Note -->
+            <section class="ip-note-pane">
+              <div class="pane-head">
+                <span style="color:var(--chalk);font-weight:600;">PWA 同步架构方案.md</span>
+                <div style="display:flex;gap:12px;">
+                  <span>大纲</span>
+                  <span>切换为源码</span>
+                  <span style="color:var(--emerald)">已保存</span>
+                </div>
+              </div>
+              <div class="ip-note-scroll">
+                <div style="font-size:26px;font-weight:700;letter-spacing:-0.03em;margin-bottom:14px;">跨端同步核心目标</div>
+                <p class="md-text">
+                  在保留 Tinycast 本地速度与纯文本资产的前提下，通过 PWA 让 iPhone、Android 与 iPad 随时读写同一套笔记与待办数据。
+                </p>
+                <div class="md-caret-line" style="margin:12px -12px;">
+                  <em>## </em>离线冲突处理规则
+                </div>
+                <p class="md-text" style="margin-top:12px;">
+                  每次保存携带上一次读取到的 SHA-256 修订号。若远端版本已变化，编辑器顶部展示非阻塞冲突条，支持一键「保留草稿」或「载入云端版本」，绝不静默覆盖任何内容。
+                </p>
+                <div class="md-check-row">
+                  <div class="sq-chk done" style="width:16px;height:16px;margin:0"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:10px;height:10px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div>
+                  <span style="text-decoration:line-through;color:var(--chalk-3)">定义 .md 与 todos.json 增量同步协议</span>
+                </div>
+                <div class="md-check-row">
+                  <div class="sq-chk" style="width:16px;height:16px;margin:0"></div>
+                  <span>补充 iPad 外接键盘快捷键（⌘P / ⌘\ / ⌥⌘O）</span>
+                </div>
+                <div class="md-check-row">
+                  <div class="sq-chk" style="width:16px;height:16px;margin:0"></div>
+                  <span>配置图片附件 WebP 缩略图本地缓存</span>
+                </div>
+              </div>
+              <div class="fmt-bar" style="border-top:1px solid var(--rule);border-bottom:none;">
+                <span style="font-size:11.5px;color:var(--chalk-3);font-family:var(--font-mono)">1,284 字符 / 3 分钟阅读</span>
+                <div class="fmt-group">
+                  <span class="fb lit">渲染</span><span class="fb">B</span><span class="fb"><i>I</i></span><span class="fb">&lt;/&gt;</span><span class="fb">引用</span><span class="fb">任务</span><span class="fb">图片</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Right Canvas: Live Today Todos + Focus -->
+            <section class="ip-todo-pane">
+              <div class="pane-head" style="padding:0 18px;">
+                <span style="color:var(--chalk);font-weight:600;">今天待办 (2/5)</span>
+                <span>按优先级</span>
+              </div>
+              <div class="focus-strip" style="padding:12px 18px;">
+                <div>
+                  <div style="font-size:11px;color:#82ADFF;font-weight:600;">番茄钟进行中</div>
+                  <div style="font-size:12.5px;margin-top:2px;">完成端到端同步协议草案</div>
+                </div>
+                <div style="text-align:right;">
+                  <div class="fs-time" style="font-size:19px;">18:42</div>
+                  <div style="font-size:11px;color:var(--chalk-3)">今日 3 番茄</div>
+                </div>
+              </div>
+              <div class="ip-todo-scroll">
+                <div class="arch-row active" style="padding:12px 18px;">
+                  <div class="sq-chk high"></div>
+                  <div style="flex:1">
+                    <div class="ar-title" style="font-size:13.5px;">完成端到端同步协议草案</div>
+                    <div class="ar-meta" style="font-size:11.5px;"><span>今天 18:00</span><span style="color:#82ADFF">2/4 番茄</span></div>
+                  </div>
+                </div>
+                <div class="ar-sub" style="padding:7px 18px 7px 46px;font-size:12.5px;">
+                  <div class="sq-chk done" style="width:14px;height:14px"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:9px;height:9px;stroke-width:3"><path d="M5 13l4 4L19 7"/></svg></div>
+                  <span style="text-decoration:line-through;color:var(--chalk-3)">定义 Notes 冲突修订哈希</span>
+                </div>
+                <div class="ar-sub" style="padding:7px 18px 7px 46px;font-size:12.5px;">
+                  <div class="sq-chk" style="width:14px;height:14px"></div>
+                  <span>补齐离线 IndexedDB 队列</span>
+                </div>
+                <div class="arch-row" style="padding:12px 18px;">
+                  <div class="sq-chk high"></div>
+                  <div style="flex:1">
+                    <div class="ar-title" style="font-size:13.5px;">验证 iOS Safari 主屏通知权限</div>
+                    <div class="ar-meta" style="font-size:11.5px;"><span class="ar-overdue">昨天 18:00 逾期</span></div>
+                  </div>
+                </div>
+                <div class="arch-row" style="padding:12px 18px;">
+                  <div class="sq-chk"></div>
+                  <div style="flex:1">
+                    <div class="ar-title" style="font-size:13.5px;">整理 PWA 多端图标与启动屏</div>
+                    <div class="ar-meta" style="font-size:11.5px;"><span>明天 09:00</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="ip-todo-foot">
+                <div style="display:flex;align-items:center;justify-content:space-between;background:var(--inkwell);border:1px solid var(--rule);padding:8px 10px;">
+                  <span style="font-size:12.5px;color:var(--chalk-3)">快速记录一条待办…</span>
+                  <button class="fs-btn" style="padding:4px 10px;">添加</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="device-caption">
+        <strong>iPad · 笔记 + 待办同屏双画布工作台</strong>
+        <span class="device-dim">1024 × 768 · 写文档同时勾选任务与计时</span>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

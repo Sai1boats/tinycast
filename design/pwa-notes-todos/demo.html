@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tinycast Pocket · 可交互原型</title>
+<style>
+:root{--paper:#e9e8e1;--ink:#141514;--muted:#5d615b;--line:#c8c9c0;--a:#c9b6ff;--b:#2c5a47}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:var(--paper);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC",sans-serif;
+  -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
+a{color:inherit}
+header{flex:none;display:flex;align-items:center;gap:18px;padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(233,232,225,.92);backdrop-filter:blur(10px);z-index:3}
+.brand{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.brand svg{width:15px;height:15px;fill:currentColor}
+.brand a{text-decoration:none;color:var(--muted);font-weight:500;margin-left:10px;font-size:12px;border-bottom:1px solid var(--line)}
+.controls{display:flex;align-items:center;gap:14px;margin-left:auto;flex-wrap:wrap}
+.group{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:99px;background:rgba(255,255,255,.35)}
+.group button{height:30px;padding:0 12px;border:0;border-radius:99px;background:none;color:var(--muted);
+  font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;letter-spacing:.01em}
+.group button.on{background:var(--ink);color:var(--paper)}
+.hint{font-size:11px;color:var(--muted);margin-left:2px}
+main{flex:1;min-height:0;display:grid;place-items:center;padding:22px;position:relative;overflow:auto}
+.stage{position:relative;flex:none}
+.stage iframe{display:block;border:1px solid #b9bab2;border-radius:10px;background:#0e0d13;
+  transform-origin:top left;box-shadow:0 24px 60px rgba(20,21,20,.18)}
+.stage .cap{position:absolute;left:50%;transform:translateX(-50%);bottom:-24px;font-size:10.5px;color:var(--muted);
+  white-space:nowrap;letter-spacing:.03em}
+@media(max-width:900px){
+  header{padding:10px 14px;gap:10px}
+  .brand a{display:none}
+  .controls{gap:6px}
+  .group button{height:28px;padding:0 9px;font-size:10.5px}
+  .hint{display:none}
+  main{padding:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.83 9.18A2 2 0 0 0 17 8h-1.81l1.33-3.26a2 2 0 0 0-.19-1.84A2.06 2.06 0 0 0 14.62 2h-4.34a2 2 0 0 0-1.91 1.27L5.14 11.3a2 2 0 0 0 .2 1.83A2.06 2.06 0 0 0 7.05 14h2.76L8 20.74a1 1 0 0 0 .5 1.15A1.1 1.1 0 0 0 9 22a1 1 0 0 0 .76-.35l8.8-10.37a2 2 0 0 0 .27-2.1Z"/></svg>
+    Tinycast Pocket <a href="index.html">← 总览</a>
+  </div>
+  <div class="controls">
+    <div class="group" id="style" aria-label="视觉方向">
+      <button data-k="style" data-v="A">方向 A · 信号</button>
+      <button data-k="style" data-v="B">方向 B · 纸页</button>
+    </div>
+    <div class="group" id="device" aria-label="设备尺寸">
+      <button data-k="device" data-v="iphone">iPhone</button>
+      <button data-k="device" data-v="android">安卓</button>
+      <button data-k="device" data-v="ipad-p">iPad 竖</button>
+      <button data-k="device" data-v="ipad-l">iPad 横</button>
+    </div>
+    <div class="group" id="view" aria-label="内容">
+      <button data-k="view" data-v="notes">笔记</button>
+      <button data-k="view" data-v="todos">待办</button>
+    </div>
+    <span class="hint" id="sizeLabel"></span>
+  </div>
+</header>
+<main><div class="stage" id="stage"><iframe id="frame" title="Tinycast Pocket 原型"></iframe><span class="cap" id="cap"></span></div></main>
+<script>
+const PRESETS = {
+  iphone: { w: 393, h: 852, os: 'ios', name: 'iPhone 15 Pro · 393 × 852' },
+  android: { w: 412, h: 915, os: 'android', name: 'Pixel 7 · 412 × 915' },
+  'ipad-p': { w: 834, h: 1194, os: 'ipados', name: 'iPad Pro 11″ 竖屏 · 834 × 1194' },
+  'ipad-l': { w: 1194, h: 834, os: 'ipados', name: 'iPad Pro 11″ 横屏 · 1194 × 834' }
+};
+const params = new URLSearchParams(location.search);
+let style = params.get('style') === 'B' ? 'B' : 'A';
+let device = PRESETS[params.get('device')] ? params.get('device') : 'iphone';
+let view = params.get('view') === 'todos' ? 'todos' : 'notes';
+const stage = document.getElementById('stage');
+const frame = document.getElementById('frame');
+const cap = document.getElementById('cap');
+const sizeLabel = document.getElementById('sizeLabel');
+
+function syncButtons() {
+  document.querySelectorAll('.group button').forEach(b => {
+    const k = b.dataset.k;
+    const v = b.dataset.v;
+    b.classList.toggle('on', (k === 'style' && v === style) || (k === 'device' && v === device) || (k === 'view' && v === view));
+  });
+}
+function fit() {
+  const p = PRESETS[device];
+  const main = document.querySelector('main');
+  const vw = main.clientWidth - 44;
+  const vh = main.clientHeight - 50;
+  const s = Math.min(1, vw / p.w, vh / p.h);
+  stage.style.width = (p.w * s) + 'px';
+  stage.style.height = (p.h * s) + 'px';
+  frame.style.width = p.w + 'px';
+  frame.style.height = p.h + 'px';
+  frame.style.transform = `scale(${s})`;
+  cap.textContent = '';
+  sizeLabel.textContent = p.name;
+}
+function update(push = true) {
+  const p = PRESETS[device];
+  frame.src = `app.html?style=${style}&view=${view}&os=${p.os}`;
+  syncButtons();
+  fit();
+  if (push) { try { history.replaceState(null, '', `?style=${style}&view=${view}&device=${device}`); } catch {} }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  if (b.dataset.k === 'style') style = b.dataset.v;
+  if (b.dataset.k === 'device') device = b.dataset.v;
+  if (b.dataset.k === 'view') view = b.dataset.v;
+  update();
+});
+addEventListener('resize', fit);
+update(false);
+</script>
+</body>
+</html>

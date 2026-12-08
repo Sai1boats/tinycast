@@ -1,0 +1,201 @@
+import asyncio
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from uuid import uuid4
+
+import pytest
+import requests
+from pywebpush import WebPushException
+
+from server import push
+from server.models import instant
+
+API="/api/v1/"
+TODOS=API+"todos"
+A,B,C,D=[str(uuid4()).upper() for _ in range(4)]
+
+
+def item(uid=A,title="Task",**kwargs):
+    return dict(id=uid,title=title,isCompleted=False,**kwargs)
+
+
+def save(client,items,projects=None,**kwargs):
+    return client.put(TODOS,json=dict(projects=projects or [],items=items,**kwargs))
+
+
+def test_swift_board_round_trip(client,runtime):
+    assert client.get(TODOS).json()["revision"]==0
+    t=item(project="P",reminder=600000000.25,notes="n",estimatedPomodoros=4,
+           completedPomodoros=2,focusedMinutes=50,priority="high")
+    state=save(client,[t,item(B,parentID=A,project="P")],["P"],projectColors={"P":"#A78BFA"},updated_by="Mac").json()
+    assert state["revision"]==1 and state["updated_by"]=="Mac"
+    mirrored=json.loads((runtime.store.data/"todos.json").read_bytes())
+    assert mirrored=={k:state[k] for k in ("projects","items","projectColors")}
+    assert {k:v for k,v in mirrored["items"][0].items() if k!="updatedAt"}==t
+    assert save(client,[item(reminder=instant(600000000.25).isoformat())],base_revision=1).json()["items"][0]["reminder"]==600000000.25
+    assert save(client,[],base_revision=2).json()["deleted_ids"]==sorted([A,B])
+    assert save(client,[],base_revision=1000).status_code==409
+
+
+@pytest.mark.parametrize(("projects","items"),[
+    (["P","P"],[]),([""],[]),([],[item(),item()]),([],[item(title="")]),
+    ([],[item(project="missing")]),([],[item(B,parentID=A)]),([],[item(),item(B,parentID=A),item(C,parentID=B)]),
+    (["P"],[item(project="P"),item(B,parentID=A)]),([],[{**item(),"isCompleted":True},item(B,parentID=A)]),
+    ([],[item("invalid")]),([],[item(reminder="not a date")]),([],[item(priority="critical")])])
+def test_board_invariants(client,projects,items):
+    assert save(client,items,projects).status_code==422
+    assert client.get(TODOS).json()["revision"]==0
+
+
+def test_stale_merge_unions_and_tombstones(client):
+    day=lambda n:f"2026-11-{n:02d}T00:00:00Z"
+    save(client,[item(updatedAt=day(1)),item(B,updatedAt=day(1)),item(C)])
+    assert save(client,[item(title="newest",updatedAt=day(3)),item(B),item(D,project="Left")],
+                ["Left"],base_revision=1,projectColors={"Left":"#38BDF8"},deleted_ids=[C]).status_code==200
+    merged=save(client,[item(title="stale",updatedAt=day(2)),item(C),item(B,title="edited",updatedAt=day(29))],
+                ["Right"],projectColors={"Right":"#A78BFA"},base_revision=1).json()
+    by_id={i["id"]:i for i in merged["items"]}
+    assert merged["revision"]==3 and set(merged["projects"])=={"Left","Right"}
+    assert merged["projectColors"]=={"Left":"#38BDF8","Right":"#A78BFA"}
+    assert set(by_id)=={A,B,D} and by_id[A]["title"]=="newest" and by_id[B]["title"]=="edited"
+    assert merged["deleted_ids"]==[C]
+
+
+def test_deterministic_tie_and_parent_delete(client):
+    date="2026-11-01T00:00:00Z"
+    save(client,[item(title="A",updatedAt=date)])
+    state=save(client,[item(title="B",updatedAt=date)],base_revision=0).json()
+    state=save(client,[item(title="A",updatedAt=date)],base_revision=0).json()
+    assert state["items"][0]["title"]=="B"
+    save(client,[],base_revision=3,deleted_ids=[A])
+    merged=save(client,[item(),item(B,parentID=A)],base_revision=1).json()
+    assert not merged["items"] and set(merged["deleted_ids"])=={A,B}
+
+
+def test_concurrent_boards(client):
+    with ThreadPoolExecutor(2) as pool:
+        replies=list(pool.map(lambda id:save(client,[item(id)],base_revision=0),[A,B]))
+    assert all(r.status_code==200 for r in replies)
+    assert {i["id"] for i in client.get(TODOS).json()["items"]}=={A,B}
+
+
+@pytest.mark.parametrize("code",[404,410,503])
+def test_push_dispatch(client,runtime,subscription,monkeypatch,code):
+    key=client.get(API+"push/vapid-public-key").json()["public_key"]
+    assert key==json.loads((runtime.store.data/"vapid.json").read_bytes())["public_key_b64url"]
+    for suffix in ("ok","failed"):
+        assert client.post(API+"push/subscribe",json={**subscription,"endpoint":subscription["endpoint"]+suffix}).status_code==200
+    seen=[]
+    def deliver(**kwargs):
+        seen.append(kwargs)
+        if kwargs["subscription_info"]["endpoint"].endswith("failed"):
+            response=requests.Response();response.status_code=code
+            raise WebPushException("failed",response=response)
+    monkeypatch.setattr(push,"webpush",deliver)
+    assert client.post(API+"push/test",json={"app":"notes"}).json()==dict(sent=0,failed=0,pruned=0)
+    assert client.post(API+"push/test",json={"app":"todos","endpoint":subscription["endpoint"]+"ok"}).json()["sent"]==1
+    assert client.post(API+"push/test",json={"app":"todos"}).json()==dict(sent=1,failed=int(code==503),pruned=int(code!=503))
+    assert json.loads(seen[0]["data"])["title"] and seen[0]["vapid_claims"]=={"sub":"mailto:tinycast-sync@localhost"}
+    assert client.post(API+"push/unsubscribe",json={"endpoint":subscription["endpoint"]+"ok"}).status_code==200
+    assert len(push.subscribers(runtime.store,"todos"))==int(code==503)
+
+
+def test_reminders_and_focus_dedup(client,runtime,subscription,monkeypatch):
+    client.post(API+"push/subscribe",json=subscription)
+    client.post(API+"push/subscribe",json={**subscription,"app":"notes","endpoint":subscription["endpoint"]+"other"})
+    deliveries=[]
+    monkeypatch.setattr(push,"webpush",lambda **k:deliveries.append(json.loads(k["data"])))
+    now="2026-11-06T08:00:00Z"
+    save(client,[item(reminder=now),{**item(B,reminder=now),"isCompleted":True},item(C,reminder="2029-11-06T08:00:00Z")])
+    timer=dict(activeTaskID=A,activeTaskTitle="Task",phaseKind="focus",endsAt=now,isRunning=True,todayCount=0,todayMinutes=0)
+    assert client.put(API+"pomodoro",json=timer).status_code==200
+    tick=lambda:asyncio.run(runtime.push.tick(instant(now)))
+    tick();tick()
+    assert [p["title"] for p in deliveries]==["Tinycast 待办提醒","番茄专注已完成"]
+    assert deliveries[0]["data"]=={"url":"/?task="+A,"taskId":A}
+    assert client.get(API+"pomodoro").json()["notifiedForEndsAt"] and not client.get(API+"pomodoro").json()["isRunning"]
+    assert client.get(TODOS).json()["items"][0]["completedPomodoros"]==1
+    client.put(API+"pomodoro",json=timer);tick()
+    assert len(deliveries)==2 and client.get(API+"pomodoro").json()["todayCount"]==1
+    for date in ["2026-11-06T07:30:00Z",now]:
+        save(client,[item(reminder=date)]);tick()
+    assert len(deliveries)==3
+
+
+def test_retry_transient_push(client,runtime,subscription,monkeypatch):
+    client.post(API+"push/subscribe",json=subscription)
+    save(client,[item(reminder=0)])
+    def failing(**kw):
+        response=requests.Response();response.status_code=503
+        raise WebPushException("unavailable",response=response)
+    monkeypatch.setattr(push,"webpush",failing)
+    asyncio.run(runtime.push.tick())
+    assert runtime.store.db.execute("SELECT COUNT(*) FROM push_queue").fetchone()[0]==1
+    sent=[]
+    monkeypatch.setattr(push,"webpush",lambda **kw:sent.append(kw))
+    asyncio.run(runtime.push.tick());asyncio.run(runtime.push.tick())
+    assert len(sent)==1 and runtime.store.db.execute("SELECT COUNT(*) FROM push_queue").fetchone()[0]==0
+
+
+def test_encrypted_provider_request(client,subscription,monkeypatch):
+    import base64
+    from http_ece import decrypt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    private=ec.generate_private_key(ec.SECP256R1())
+    key=private.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
+    subscription["keys"]["p256dh"]=base64.urlsafe_b64encode(key).decode().rstrip("=")
+    client.post(API+"push/subscribe",json=subscription)
+    messages=[]
+    def post(self,endpoint,data,headers,timeout):
+        assert headers["authorization"].startswith("vapid ")
+        messages.append(json.loads(decrypt(data,private_key=private,auth_secret=bytes(16),version="aes128gcm")))
+        response=requests.Response();response.status_code=201;response._content=b""
+        return response
+    monkeypatch.setattr(push.PushTransport,"post",post)
+    assert client.post(API+"push/test",json={"app":"todos"}).json()["sent"]==1
+    assert messages[0]["title"]=="Tinycast 测试推送"
+
+
+def test_reject_invalid_push(client,subscription):
+    for bad in ({**subscription,"endpoint":"http://invalid/"},{**subscription,"keys":{"p256dh":"bad","auth":"bad"}}):
+        assert client.post(API+"push/subscribe",json=bad).status_code==422
+
+
+@pytest.mark.parametrize("value",[0.1,123456789.12345679,-0.123456789])
+def test_swift_fractional_seconds_are_preserved(client,value):
+    reply=save(client,[item(reminder=value)])
+    assert reply.json()["items"][0]["reminder"]==value
+
+
+def test_bootstraps_native_flat_list(tmp_path):
+    from server.store import Store
+    path=tmp_path/"todos.json"
+    legacy=[item(title="原有任务",reminder=42.5)]
+    path.write_text(json.dumps(legacy))
+    store=Store(tmp_path)
+    try:
+        state=store.board()
+        assert state["projects"]==[] and state["items"][0]["id"]==A
+        assert json.loads(path.read_bytes())["items"][0]["title"]=="原有任务"
+    finally:
+        store.db.close()
+
+
+@pytest.mark.parametrize("change",["completed","deleted","rescheduled"])
+def test_pending_retry_reconciles_changed_reminders(client,runtime,subscription,monkeypatch,change):
+    client.post(API+"push/subscribe",json=subscription)
+    save(client,[item(reminder=0)])
+    def failed(**kw):
+        response=requests.Response();response.status_code=503
+        raise WebPushException("temporarily unavailable",response=response)
+    monkeypatch.setattr(push,"webpush",failed)
+    asyncio.run(runtime.push.tick())
+    after=[] if change=="deleted" else [{**item(reminder="2099-01-01T00:00:00Z" if change=="rescheduled" else 0),"isCompleted":change=="completed"}]
+    save(client,after)
+    sent=[]
+    monkeypatch.setattr(push,"webpush",lambda **k:sent.append(k))
+    asyncio.run(runtime.push.tick())
+    assert not sent
+    assert runtime.store.db.execute("SELECT COUNT(*) FROM push_queue").fetchone()[0]==0
