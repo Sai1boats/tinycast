@@ -357,8 +357,9 @@ struct RootPaletteView: View {
                 )
                 // The window's frame is the size source, so the glass and clip stay matched.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                // Hidden rather than unmounted, so expanding never shows a frame without glass.
-                .background(GlassEffectView().opacity(isCollapsed ? 0 : 1))
+                .glassEffect(
+                    isCollapsed ? .identity : .regular,
+                    in: RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous))
                 .background {
                     Color.clear.glassEffect(isCollapsed ? .regular : .identity, in: .capsule)
                 }
@@ -373,6 +374,7 @@ struct RootPaletteView: View {
                             ? Theme.Duration.dialogEnter : Theme.Duration.dialogExit),
                     value: core.isDimmingPaletteForDialog
                 )
+                // Also the window's shape: without it, macOS shadows the default window outline.
                 .clipShape(
                     RoundedRectangle(
                         cornerRadius: isCollapsed ? 0 : metrics.radius.panel, style: .continuous
