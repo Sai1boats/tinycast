@@ -5012,8 +5012,8 @@
       }
     },
     "%lld": {
-      "shouldTranslate": false,
-      "localizations": {}
+      "localizations": {},
+      "shouldTranslate": false
     },
     "%lld %@ in %@": {
       "comment": "Fork-specific interface; English and Simplified Chinese.",
@@ -39995,12 +39995,6 @@
     },
     "Completed": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已完成"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -40041,6 +40035,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выполнено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
           }
         }
       }
@@ -61588,16 +61588,16 @@
     },
     "Focus · %lld / %lld": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Focus · %1$lld / %2$lld"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Fokus · %1$lld / %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus · %1$lld / %2$lld"
           }
         },
         "es": {
@@ -78946,16 +78946,16 @@
     },
     "Long Break · %lld / %lld": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Long Break · %1$lld / %2$lld"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Lange Pause · %1$lld / %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long Break · %1$lld / %2$lld"
           }
         },
         "es": {
@@ -83973,6 +83973,110 @@
         }
       }
     },
+    "Move to Bottom Edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An den unteren Rand bewegen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover al borde inferior"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le bord inférieur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下端へ移動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래쪽 가장자리로 이동"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para a borda inferior"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить к нижнему краю"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到下边缘"
+          }
+        }
+      }
+    },
+    "Move to Left Edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An den linken Rand bewegen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover al borde izquierdo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le bord gauche"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左端へ移動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "왼쪽 가장자리로 이동"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para a borda esquerda"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить к левому краю"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到左边缘"
+          }
+        }
+      }
+    },
     "Move to Next Display": {
       "localizations": {
         "de": {
@@ -84077,6 +84181,58 @@
         }
       }
     },
+    "Move to Right Edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An den rechten Rand bewegen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover al borde derecho"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le bord droit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右端へ移動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오른쪽 가장자리로 이동"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para a borda direita"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить к правому краю"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到右边缘"
+          }
+        }
+      }
+    },
     "Move to Top": {
       "comment": "Fork-specific interface; English and Simplified Chinese.",
       "extractionState": "manual",
@@ -84085,6 +84241,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "置顶"
+          }
+        }
+      }
+    },
+    "Move to Top Edge": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An den oberen Rand bewegen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover al borde superior"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le bord supérieur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上端へ移動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위쪽 가장자리로 이동"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para a borda superior"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить к верхнему краю"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到上边缘"
           }
         }
       }
@@ -120563,16 +120771,16 @@
     },
     "Short Break · %lld / %lld": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Short Break · %1$lld / %2$lld"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Kurze Pause · %1$lld / %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short Break · %1$lld / %2$lld"
           }
         },
         "es": {
@@ -145889,8 +146097,8 @@
     },
     "URL": {
       "comment": "Subtitle on the Open in Browser row for a typed web address",
-      "shouldTranslate": false,
-      "localizations": {}
+      "localizations": {},
+      "shouldTranslate": false
     },
     "URL Component": {
       "comment": "Fork-specific interface; English and Simplified Chinese.",
@@ -153910,8 +154118,8 @@
     },
     "esc": {
       "comment": "Escape keycap legend; keep it short",
-      "shouldTranslate": false,
-      "localizations": {}
+      "localizations": {},
+      "shouldTranslate": false
     },
     "extensions that are no longer installed. Installed extensions are untouched.": {
       "comment": "Fork-specific interface; English and Simplified Chinese.",
@@ -154126,8 +154334,8 @@
       }
     },
     "https://example.com": {
-      "shouldTranslate": false,
-      "localizations": {}
+      "localizations": {},
+      "shouldTranslate": false
     },
     "iTerm": {
       "comment": "Fork-specific interface; English and Simplified Chinese.",
@@ -156902,8 +157110,8 @@
       }
     },
     "yyyy-MM-dd HH:mm:ss.SSS": {
-      "shouldTranslate": false,
-      "localizations": {}
+      "localizations": {},
+      "shouldTranslate": false
     },
     "~/.local/share/mise/shims. For Nix (Home Manager): ": {
       "comment": "Fork-specific interface; English and Simplified Chinese.",
