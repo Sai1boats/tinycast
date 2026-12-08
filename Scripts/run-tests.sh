@@ -576,6 +576,7 @@ run window-room-test       Tinycast/Features/WindowManagement/Model/WindowComman
                            Tinycast/Features/WindowManagement/Model/RoomLayoutEngine.swift \
                            Tinycast/Features/WindowManagement/Model/RoomGrid.swift \
                            Tinycast/Features/WindowManagement/Model/RoomWindow.swift \
+                           Tinycast/Features/WindowManagement/Model/RoomLiveWindow.swift \
                            Tinycast/Features/WindowManagement/Model/Room.swift \
                            Tinycast/Features/WindowManagement/Model/RoomWindowMatcher.swift \
                            Tinycast/Features/WindowManagement/Model/RoomParking.swift \
@@ -595,6 +596,7 @@ run window-file-test       Tinycast/Features/WindowManagement/Model/WindowComman
                            Tinycast/Features/WindowManagement/Model/CustomWindowSize.swift \
                            Tinycast/Features/WindowManagement/Model/Room.swift \
                            Tinycast/Features/WindowManagement/Model/RoomWindow.swift \
+                           Tinycast/Features/WindowManagement/Model/RoomLiveWindow.swift \
                            Tinycast/Features/WindowManagement/Model/RoomLayoutKind.swift \
                            Tinycast/Features/WindowManagement/Model/RoomGrid.swift \
                            Tinycast/Features/WindowManagement/Model/RoomLayoutEngine.swift \
