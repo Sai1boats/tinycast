@@ -134,7 +134,7 @@ Notes has no corner of its own: it clips to `panel`, so the two floating surface
 
 `dialog` sits between `menuPanel` and `panel` so a dialog reads as a smaller sibling of the palette, not a second palette.
 
-`menu` is the shared small-control corner (sidebar tiles, About link pills); `menuRow` is the slightly rounder hover highlight behind popover-menu rows.
+`menu` is the shared small-control corner (About link pills); `menuRow` is the slightly rounder hover highlight behind popover-menu rows.
 
 Always `RoundedRectangle(cornerRadius:, style: .continuous)` — continuous corners everywhere, never `.circular`.
 
@@ -457,6 +457,50 @@ or pass `includingTop: true` for a bounded popup whose title and rows scroll tog
 - No `.ignoresSafeArea()`: a Settings list carries no bar insets to correct for.
 
 ---
+
+## Icon pack
+
+Source: `DesignSystem/IconTile.swift`, `DesignSystem/IconTint.swift`, `Theme.IconTile`. Every icon,
+previewed, with this guide: the **Tinycast Icon Pack** artifact
+(https://claude.ai/artifact/9jWyGYLNGDFPQHiNb3s3KB, files `icons.js` and `glyphs/`).
+
+Every launcher entry drawn from a symbol is an `IconTile`: a white SF Symbol on its tint's gradient,
+the way System Settings draws its sidebar. The Settings sidebar uses the same tile.
+
+- **Tile.** The app icon's own outline — `IconCache.appIconCornerRatio`, a continuous corner at 26% of
+  the side, measured off the system's icons — with a top-to-bottom gradient and a faint white edge
+  light along the top. No shadow, border or glass. It fills its frame; in a row of apps it takes
+  `extent: IconCache.appIconBody`, an app icon's 824-of-1024 body, so the two are the same size. The
+  plain symbol tile `IconCache` still draws (clipboard content, fallbacks) uses the same outline and body.
+- **Glyph.** Semibold, `.rounded` design, white, one tone. The `.fill` variant whenever one exists,
+  scaled so its longer side is 60% of the tile. The tile pins `.light`, so a glyph that swaps in Dark
+  (`face.smiling.inverse`) keeps one look.
+- **Tint.** One of the 13 `IconTint`s, chosen by feature: every Notes icon is yellow, every Calendar
+  icon red. Red also marks an action that ends or deletes something. Two sidebar neighbours never share
+  one. The values live only in `Theme.IconTile.fill(_:)`, fixed in both appearances.
+- **Built-in entries** declare the tint beside the symbol: `SettingsTab.systemImage` and `.tint`,
+  `CommandID.sfSymbol` and `.tint`, `SystemActionCatalog.symbol(for:)` and `tint(for:)`. The switches
+  are exhaustive, so a new case fails the build until it has both.
+- **User-made entries** keep the symbol the user picked and take their feature tab's tint —
+  `SettingsTab.quicklinks.tint` for a quicklink, `.windowManagement` for window commands, layouts and
+  rooms, `.extensions` for an extension's icon override. There is no colour to choose. Each feature's
+  own list (Quicklinks, Custom Commands, Snippets, Rooms, Calculator History, chat history) draws the
+  same tile. `AppEntry.iconSource` turns either kind into `EntryIcon.tile`.
+- **Not in the pack.** Clipboard rows keep the plain tile, since their glyph names the content's type.
+  Menus, icon pickers, dialogs, HUDs, the compact bar and menu-bar items draw the symbol with no tile.
+- **Vector only.** `IconCache` cannot draw the rounded design off-main, so `AppIconView` draws
+  `EntryIcon.tile` itself; a bitmap consumer of one gets the plain symbol tile.
+
+### Adding an icon
+
+1. Pick the symbol in the SF Symbols app: its `.fill` variant if it has one, and never a symbol that
+   already means something else in the same group. A trademark SF Symbols lacks is a template asset in
+   `Assets.xcassets`, as `bluetooth` is.
+2. Pick the tint of the feature it belongs to. Add a new `IconTint` (and its pair in
+   `Theme.IconTile.fill(_:)`) only for a new feature whose sidebar neighbours use every fitting one.
+3. Add both to the catalog's switches, next to the case.
+4. Add the row to the artifact's `icons.js`, render its preview with `tools/render-symbols.swift.txt`,
+   and republish, so the reference stays complete.
 
 ## Rows, selection, hover
 

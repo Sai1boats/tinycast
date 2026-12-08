@@ -185,7 +185,8 @@ run launcher-settings-file-test \
                            Tinycast/Features/Utilities/Model/JSONTool.swift \
                            Tinycast/Features/Utilities/Model/TimestampConverter.swift \
                            Tinycast/Features/Utilities/Model/URLCodec.swift \
-                           Tinycast/Platform/LocalizedResource.swift
+                           Tinycast/Platform/LocalizedResource.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run apple-shortcut-test    Tinycast/Features/AppleShortcuts/Model/*.swift
 run utilities-test         Tinycast/Features/Utilities/Model/*.swift \
                            Tinycast/Features/Calculator/Model/*.swift
@@ -205,7 +206,8 @@ run developer-tools-ui-test Tinycast/Features/Utilities/Model/*.swift \
                            Tinycast/DesignSystem/SymbolImage.swift \
                            Tinycast/DesignSystem/GlassEffectView.swift \
                            Tinycast/DesignSystem/Scrolling/OverflowFade.swift \
-                           Tinycast/DesignSystem/Interaction/Motion.swift
+                           Tinycast/DesignSystem/Interaction/Motion.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 todo_sources=(
     Tinycast/Features/RemoteSync/UI/RemoteSyncIndicator.swift
     Tinycast/Features/Todos/Model/*.swift
@@ -235,7 +237,8 @@ run qr-code-ui-test        Tinycast/Features/QRCode/Model/*.swift \
                            Tinycast/DesignSystem/Interaction/RowClick.swift \
                            Tinycast/DesignSystem/Interaction/RightClick.swift \
                            Tinycast/Palette/ArmedHover.swift \
-                           Tinycast/Platform/NotificationToken.swift
+                           Tinycast/Platform/NotificationToken.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run qr-code-test           Tinycast/Features/QRCode/Model/*.swift \
                            Tinycast/Features/QRCode/Service/*.swift \
                            Tinycast/Features/QRCode/UI/QRCodeCoordinator.swift
@@ -331,7 +334,8 @@ run localization-test      Tinycast/Features/Settings/AppLanguage.swift
 run appearance-test        Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
                            Tinycast/DesignSystem/InterfaceMetrics.swift \
-                           Tinycast/Features/Settings/AppAppearance.swift
+                           Tinycast/Features/Settings/AppAppearance.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run language-test          Tinycast/Features/Settings/AppLanguage.swift
 run localized-resource-test Tinycast/Platform/LocalizedResource.swift
 run exclusive onboarding-test Tinycast/Features/Onboarding/OnboardingCoordinator.swift \
@@ -343,12 +347,14 @@ run interface-size-test    Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
                            Tinycast/DesignSystem/InterfaceMetrics.swift \
                            Tinycast/Features/Settings/InterfaceSize.swift \
-                           Tinycast/Features/Extensions/Model/ExtensionFormMetrics.swift
+                           Tinycast/Features/Extensions/Model/ExtensionFormMetrics.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run palette-placement-test Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
                            Tinycast/DesignSystem/InterfaceMetrics.swift \
                            Tinycast/Features/Settings/InterfaceSize.swift \
-                           Tinycast/Palette/PalettePlacement.swift
+                           Tinycast/Palette/PalettePlacement.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run palette-menu-click-test Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
                            Tinycast/Platform/WindowLevel.swift \
@@ -356,12 +362,14 @@ run palette-menu-click-test Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Interaction/KeyboardFocus.swift \
                            Tinycast/DesignSystem/Interaction/Motion.swift \
                            Tinycast/DesignSystem/Interaction/AnimatedPanel.swift \
-                           Tinycast/Palette/PalettePanel.swift
+                           Tinycast/Palette/PalettePanel.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run form-input-test        Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
                            Tinycast/DesignSystem/InterfaceMetrics.swift \
                            Tinycast/DesignSystem/FormTextInput.swift \
-                           Tinycast/DesignSystem/FormTextArea.swift
+                           Tinycast/DesignSystem/FormTextArea.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run scroll-reveal-test     Tinycast/DesignSystem/Scrolling/SelectionReveal.swift
 run redaction-test         Tinycast/DesignSystem/RedactedPlaceholder.swift
 run keyboard-focus-test    Tinycast/DesignSystem/Interaction/KeyboardFocus.swift
@@ -414,7 +422,8 @@ run fallback-test          Tinycast/Features/Launcher/Model/Fallback.swift \
                            Tinycast/Features/SystemActions/Model/SystemAction.swift \
                            Tinycast/Features/WindowManagement/Model/WindowCommand.swift \
                            Tinycast/Features/Snippets/Model/Snippet.swift \
-                           Tinycast/Platform/LocalizedResource.swift
+                           Tinycast/Platform/LocalizedResource.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run dictionary-test        Tinycast/Features/Dictionary/Model/DictionaryEntry.swift \
                            Tinycast/Features/Dictionary/Model/DictionaryMarkup.swift
 run dictation-test         Tinycast/Features/Dictation/Model/DictationModel.swift Tinycast/Features/Dictation/Model/DictationIdleRelease.swift Tinycast/Features/Dictation/Model/DictationLanguage.swift Tinycast/Features/Dictation/Model/DictationTextFormatter.swift
@@ -431,7 +440,8 @@ run dictation-field-test   Tinycast/Features/Dictation/Model/DictationModel.swif
                            Tinycast/Features/Snippets/Model/*.swift \
                            Tinycast/Platform/AccessibilityText.swift \
                            Tinycast/Platform/PasteboardFiles.swift \
-                           Tinycast/Platform/Appearance.swift Tinycast/DesignSystem/Theme.swift
+                           Tinycast/Platform/Appearance.swift Tinycast/DesignSystem/Theme.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run dictation-volume-test  Tinycast/Features/Dictation/Model/DictationVolumeSnapshot.swift \
                            Tinycast/Features/Dictation/Service/DictationAudioDucker.swift \
                            Tinycast/Platform/AppPaths.swift
@@ -469,16 +479,20 @@ run hotkey-test            Tinycast/Features/HotKeys/Model/DoubleTapModifier.swi
                            Tinycast/Features/SystemActions/Model/SystemAction.swift \
                            Tinycast/Features/WindowManagement/Model/WindowCommand.swift \
                            Tinycast/Features/Snippets/Model/Snippet.swift \
-                           Tinycast/Platform/LocalizedResource.swift
+                           Tinycast/Platform/LocalizedResource.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run callout-test          Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
                            Tinycast/DesignSystem/InterfaceMetrics.swift \
-                           Tinycast/Features/HotKeys/UI/CalloutPlacement.swift
+                           Tinycast/Features/HotKeys/UI/CalloutPlacement.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run icon-cache-test        Tinycast/Platform/Appearance.swift \
-                           Tinycast/Platform/Images/IconCache.swift
+                           Tinycast/Platform/Images/IconCache.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run entry-icon-test        Tinycast/Platform/Appearance.swift \
                            Tinycast/Platform/Images/IconCache.swift \
-                           Tinycast/Platform/Images/FileIconStamp.swift
+                           Tinycast/Platform/Images/FileIconStamp.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run ext-icon-test          Tinycast/Platform/Appearance.swift \
                            Tinycast/Platform/AppDisplayName.swift \
                            Tinycast/Platform/Images/IconCache.swift \
@@ -500,9 +514,11 @@ run ext-icon-test          Tinycast/Platform/Appearance.swift \
                            Tinycast/Features/Extensions/UI/ExtensionAnimatedImage.swift \
                            Tinycast/Features/Extensions/UI/ExtensionImage.swift \
                            Tinycast/Features/Clipboard/Model/ColorValue.swift \
-                           Tinycast/Features/Clipboard/Model/ColorSpaces.swift
+                           Tinycast/Features/Clipboard/Model/ColorSpaces.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run system-action-test     Tinycast/Features/SystemActions/Model/SystemAction.swift \
-                           Tinycast/Platform/LocalizedResource.swift
+                           Tinycast/Platform/LocalizedResource.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run microphone-mute-test   Tinycast/Features/SystemActions/Service/SystemActionFailure.swift \
                            Tinycast/Features/SystemActions/Service/SystemActionRunner+Microphone.swift
 run volume-test            Tinycast/Features/SystemActions/Model/VolumeLevel.swift
@@ -671,7 +687,8 @@ run notes-editor-test      Tinycast/Platform/Signposts.swift \
                            Tinycast/Features/Notes/UI/NoteLayoutFragmentProvider.swift \
                            Tinycast/Features/Notes/UI/NoteTextViewEditing.swift \
                            Tinycast/Features/Notes/UI/NoteTextView.swift \
-                           Tinycast/Features/Notes/UI/NoteEditorView.swift
+                           Tinycast/Features/Notes/UI/NoteEditorView.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run -O index notes-editor-performance \
                            Tinycast/Platform/Signposts.swift \
                            Tinycast/Platform/Appearance.swift \
@@ -702,7 +719,8 @@ run -O index notes-editor-performance \
                            Tinycast/Features/Notes/UI/NoteLayoutFragmentProvider.swift \
                            Tinycast/Features/Notes/UI/NoteTextViewEditing.swift \
                            Tinycast/Features/Notes/UI/NoteTextView.swift \
-                           Tinycast/Features/Notes/UI/NoteEditorView.swift
+                           Tinycast/Features/Notes/UI/NoteEditorView.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run slow -O raycast-test   Tinycast/Features/Backup/Model/RaycastImportError.swift \
                            Tinycast/Features/Backup/Service/RaycastDecoder.swift \
                            Tinycast/Features/Backup/Service/Scrypt.swift \
@@ -753,7 +771,8 @@ run hotkey-dispatch-test   Tinycast/Features/HotKeys/Model/DoubleTapModifier.swi
 run settings-file-test     Tinycast/Features/Settings/Model/*.swift \
                            Tinycast/Features/Settings/Service/SettingsFileMonitor.swift \
                            Tinycast/Features/Settings/Service/SettingsFileRepository.swift \
-                           Tinycast/Platform/AppPaths.swift
+                           Tinycast/Platform/AppPaths.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run backup-archive-test    Tinycast/Platform/AppPaths.swift \
                            Tinycast/Features/Backup/Model/BackupArchive.swift \
                            Tinycast/Features/Backup/Model/BackupBundle.swift \
@@ -836,14 +855,16 @@ run slow ext-test          -parse-as-library \
                            $L/SearchRelevance.swift \
                            Tinycast/Platform/Compression/Zlib.swift \
                            Tinycast/Features/Clipboard/Model/ColorValue.swift \
-                           Tinycast/Features/Clipboard/Model/ColorSpaces.swift
+                           Tinycast/Features/Clipboard/Model/ColorSpaces.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run settings-history-test  Tinycast/Features/Settings/SettingsTab.swift \
                            Tinycast/Features/Settings/SettingsHistory.swift \
                            Tinycast/Features/Settings/SettingsAnchor.swift \
                            Tinycast/Features/Settings/SettingsNavigationState.swift \
                            Tinycast/Features/Settings/SettingsSearchCatalog.swift \
                            $L/SearchRelevance.swift \
-                           Tinycast/Platform/LocalizedResource.swift
+                           Tinycast/Platform/LocalizedResource.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run support-test           Tinycast/Features/Support/Model/*.swift
 run ai-provider-test       Tinycast/Features/Settings/AppSettingsKey.swift \
                            Tinycast/Features/AI/Model/*.swift \
@@ -939,7 +960,8 @@ run chat-markdown-test     Tinycast/Platform/Appearance.swift \
                            Tinycast/Features/AI/UI/MathAttachmentCell.swift \
                            Tinycast/Features/AI/UI/MathBox.swift \
                            Tinycast/Features/AI/UI/MathFont.swift \
-                           Tinycast/Features/AI/UI/MathLayoutEngine.swift
+                           Tinycast/Features/AI/UI/MathLayoutEngine.swift \
+                           Tinycast/DesignSystem/IconTint.swift
 run syntax-highlight-test  Tinycast/Features/AI/Model/SyntaxGrammar.swift \
                            Tinycast/Features/AI/Model/SyntaxHighlighter.swift \
                            Tinycast/Features/AI/Model/SyntaxStructuredLexers.swift
