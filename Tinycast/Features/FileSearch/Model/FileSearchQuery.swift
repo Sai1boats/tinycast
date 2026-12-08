@@ -121,9 +121,7 @@ enum FileSearchQuery {
     static func score(
         _ query: Prepared, name: UnsafeBufferPointer<UInt8>, mask: UInt64, prior: Int8
     ) -> Int? {
-        guard mask & nonASCIIBit != 0 else { return score(query, folded: name, prior: prior) }
-        let folded = Array(fold(String(decoding: name, as: UTF8.self)).utf8)
-        return folded.withUnsafeBufferPointer { score(query, folded: $0, prior: prior) }
+        withFolded(name, mask: mask) { score(query, folded: $0, prior: prior) }
     }
 
     private static func score(
