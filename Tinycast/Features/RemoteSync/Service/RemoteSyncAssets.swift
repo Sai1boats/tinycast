@@ -21,7 +21,7 @@ struct RemoteSyncAssets {
     mutating func prepare(_ markdown: String, aliases: [String: String]) async throws -> Markdown {
         var repairs: [String: String] = [:]
         var paths: [String: String] = [:]
-        for path in RemoteSyncPlanner.assetPaths(in: markdown).sorted() {
+        for path in NoteAssetLinks.assetPaths(in: markdown).sorted() {
             try Task.checkCancellation()
             if let asset = try await read(path) {
                 if !confirmed.contains(asset.path), try await !client.hasAsset(asset.name) {
@@ -39,14 +39,14 @@ struct RemoteSyncAssets {
                 try await fetch(path)
             }
         }
-        let wire = RemoteSyncPlanner.replacingAssetPaths(in: markdown) { paths[$0] ?? repairs[$0] ?? $0 }
+        let wire = NoteAssetLinks.replacingAssetPaths(in: markdown) { paths[$0] ?? repairs[$0] ?? $0 }
         let repaired =
-            repairs.isEmpty ? nil : RemoteSyncPlanner.replacingAssetPaths(in: markdown) { repairs[$0] ?? $0 }
+            repairs.isEmpty ? nil : NoteAssetLinks.replacingAssetPaths(in: markdown) { repairs[$0] ?? $0 }
         return Markdown(wire: wire, repaired: repaired, aliases: paths)
     }
 
     func download(in markdown: String) async throws {
-        for path in RemoteSyncPlanner.assetPaths(in: markdown).sorted() { try await fetch(path) }
+        for path in NoteAssetLinks.assetPaths(in: markdown).sorted() { try await fetch(path) }
     }
 
     private func fetch(_ path: String) async throws {

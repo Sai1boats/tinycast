@@ -4,11 +4,12 @@ struct RemoteHealthResponse: Codable, Equatable, Sendable {
     var status: String
     var app: String
     var version: String
+    var capabilities: Set<String>?
     var tlsCertSHA256: String?
     var caCertSHA256: String?
 
     enum CodingKeys: String, CodingKey {
-        case status, app, version
+        case status, app, version, capabilities
         case tlsCertSHA256 = "tls_cert_sha256", caCertSHA256 = "ca_cert_sha256"
     }
 }
@@ -93,7 +94,10 @@ struct RemoteTodoItem: Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
-    enum CodingKeys: String, CodingKey { case updatedAt }
+    static let includesPlannedDay = CodingUserInfoKey(rawValue: "includesPlannedDay")!
+    static let includesSourceNote = CodingUserInfoKey(rawValue: "includesSourceNote")!
+
+    enum CodingKeys: String, CodingKey { case updatedAt, plannedDay, sourceNote }
 
     init(from decoder: Decoder) throws {
         item = try LocalTodo(from: decoder)
@@ -104,6 +108,12 @@ struct RemoteTodoItem: Codable, Equatable, Sendable {
         try item.encode(to: encoder)
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(updatedAt, forKey: .updatedAt)
+        if encoder.userInfo[Self.includesPlannedDay] as? Bool == true, item.plannedDay == nil {
+            try container.encodeNil(forKey: .plannedDay)
+        }
+        if encoder.userInfo[Self.includesSourceNote] as? Bool == true, item.sourceNote == nil {
+            try container.encodeNil(forKey: .sourceNote)
+        }
     }
 }
 
@@ -147,12 +157,21 @@ struct RemotePomodoroState: Codable, Equatable, Sendable {
     var activeTaskTitle: String
     var phaseKind: String
     var endsAt: String?
-    var remainingSeconds: Int
+    var remainingSeconds: TimeInterval
     var isRunning: Bool
     var todayCount: Int
     var todayMinutes: Int
     var statsDate: String?
     var timeZone: String?
+    var configuration: PomodoroConfiguration?
+    var cycleIndex: Int?
+    var startedAt: String?
+    var elapsedSeconds: TimeInterval?
+    var todayFocusSeconds: TimeInterval?
+    var statsThrough: String?
+    var revision: Int?
+    var mutationID: UUID?
+    var notifiedForEndsAt: String?
 }
 
 struct NoteSyncBaseline: Codable, Equatable, Sendable {

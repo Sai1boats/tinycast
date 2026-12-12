@@ -327,6 +327,36 @@ final class AppSettings {
         palettePositions[display] = [offset.x, offset.y]
     }
 
+    @ObservationIgnored var finderMenuDidChange: (() -> Void)?
+
+    var finderMenuOrder: [String] {
+        didSet {
+            defaults.set(finderMenuOrder, forKey: Key.finderMenuOrder.rawValue)
+            finderMenuDidChange?()
+        }
+    }
+
+    var finderMenuHidden: [String] {
+        didSet {
+            defaults.set(finderMenuHidden, forKey: Key.finderMenuHidden.rawValue)
+            finderMenuDidChange?()
+        }
+    }
+
+    var finderMenuFolders: [String] {
+        didSet {
+            defaults.set(finderMenuFolders, forKey: Key.finderMenuFolders.rawValue)
+            finderMenuDidChange?()
+        }
+    }
+
+    var finderMenuWorkflows: [String] {
+        didSet {
+            defaults.set(finderMenuWorkflows, forKey: Key.finderMenuWorkflows.rawValue)
+            finderMenuDidChange?()
+        }
+    }
+
     // Feature switches, off out of the box, and off means fully off.
     var fileSearchEnabled: Bool {
         didSet { defaults.set(fileSearchEnabled, forKey: Key.fileSearchEnabled.rawValue) }
@@ -859,6 +889,14 @@ final class AppSettings {
             as? [String: [Double]] ?? [:]
         paletteExpandedCenterDisplays =
             Set(defaults.stringArray(forKey: Key.paletteExpandedCenterDisplays.rawValue) ?? [])
+        finderMenuOrder = defaults.stringArray(forKey: Key.finderMenuOrder.rawValue)
+            ?? []
+        finderMenuHidden = defaults.stringArray(forKey: Key.finderMenuHidden.rawValue)
+            ?? []
+        finderMenuFolders = defaults.stringArray(forKey: Key.finderMenuFolders.rawValue)
+            ?? ["~/Desktop", "~/Downloads", "~/Documents"]
+        finderMenuWorkflows = defaults.stringArray(forKey: Key.finderMenuWorkflows.rawValue)
+            ?? []
         fileSearchEnabled = defaults.bool(forKey: Key.fileSearchEnabled.rawValue)
         // Unset seeds home; a stored empty array is a cleared list that searches nothing.
         fileSearchScopes =

@@ -20,6 +20,7 @@ struct SettingsDetailView: View {
             case .translation: TranslationSettingsView()
             case .dictation: DictationSettingsView()
             case .fileSearch: FileSearchSettingsView()
+            case .finderMenu: FinderSettingsView()
             case .notes: NotesSettingsView()
             case .pomodoro: PomodoroSettingsView()
             case .snippets: SnippetsSettingsView()

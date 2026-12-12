@@ -11,17 +11,17 @@ enum BackupComposer {
         var clipboardDatabase: URL?
         var snippetsDirectory: URL?
         var notesDirectory: URL?
+        var todos: TodoBoard?
         var learning: [BackupBundle.LearningPart: Data] = [:]
         var learningRecords = 0
     }
 
     struct Result: Sendable {
         var manifest: BackupManifest
-        /// Clips whose image file had already gone; reported rather than silently dropped.
         var missingImages: Int
     }
 
-    static func plan(_ categories: Set<BackupCategory>, from core: AppCore) -> Plan {
+    static func plan(_ categories: Set<BackupCategory>, from core: AppCore) async throws -> Plan {
         var plan = Plan(
             categories: categories,
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
@@ -33,7 +33,13 @@ enum BackupComposer {
         if categories.contains(.snippets) {
             plan.snippetsDirectory = core.snippetsStore.snippetsDirectory
         }
-        if categories.contains(.notes) { plan.notesDirectory = core.notesStore.notesDirectory }
+        if categories.contains(.todos) {
+            plan.todos = try await core.todosCoordinator.boardForBackup()
+        }
+        if categories.contains(.notes) {
+            guard await core.notesStore.flush() else { throw BackupFormatError.unsavedNote }
+            plan.notesDirectory = core.notesStore.notesDirectory
+        }
         if categories.contains(.learning) {
             // From memory, not the files: the ranking store persists asynchronously.
             let encoder = BackupBundle.encoder
@@ -66,8 +72,13 @@ enum BackupComposer {
                 from: directory, to: bundle.snippetsDirectory)
         }
         if let directory = plan.notesDirectory {
-            counts[BackupCategory.notes.rawValue] = try copyDocuments(
-                from: directory, to: bundle.notesDirectory)
+            var notes = BackupNotes(from: directory, to: bundle.notesDirectory)
+            counts[BackupCategory.notes.rawValue] = try notes.export()
+            missingImages += notes.missing
+        }
+        if let todos = plan.todos {
+            try bundle.writeTodos(todos)
+            counts[BackupCategory.todos.rawValue] = todos.items.count
         }
         if !plan.learning.isEmpty {
             for (part, data) in plan.learning { try bundle.write(data, to: bundle.learningURL(part)) }
@@ -150,7 +161,6 @@ enum BackupComposer {
             pinnedAt: item.pinnedAt)
     }
 
-    /// Markdown copied verbatim: both repositories read `.md` back, so a round trip loses nothing.
     private nonisolated static func copyDocuments(
         from source: URL, to destination: URL
     ) throws
@@ -160,7 +170,7 @@ enum BackupComposer {
         var copied = 0
         for name in names.sorted() where (name as NSString).pathExtension == "md" {
             guard BackupBundle.isSafeName(name) else { continue }
-            // Resolved: a symlinked note must travel as a file, since the reader refuses links.
+            // Resolved: a symlinked snippet must travel as a file, since the reader refuses links.
             try FileManager.default.copyItem(
                 at: source.appendingPathComponent(name).resolvingSymlinksInPath(),
                 to: destination.appendingPathComponent(name))

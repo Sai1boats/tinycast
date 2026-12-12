@@ -41,6 +41,10 @@ Xcode, prefix with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (t
 project settings in `project.yml`, run `xcodegen generate` and commit the result. There is no
 `Package.swift`, and `Bundle.module` must never be used.
 
+The Finder Sync extension shares a channel-scoped app group with the app. For an Apple-signed local
+build set `TINYCAST_TEAM_PREFIX` to the ten-character signing team ID followed by a dot. The signed
+DMG script derives it from the identity. See [Finder menu](features/finder-menu.md).
+
 The app target builds and embeds `ClipboardTextHelper` under `Contents/Helpers`, signing it on copy.
 Build the app scheme to include it; copying only the main executable omits OCR support. The helper's
 executable name stays fixed even when release builds override the app's product name for a channel.

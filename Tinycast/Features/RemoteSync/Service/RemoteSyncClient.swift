@@ -4,7 +4,7 @@ import Security
 
 struct RemoteSyncClient: Sendable {
     enum Failure: LocalizedError {
-        case configuration, token, response, http(Int), changed
+        case configuration, token, response, http(Int), changed, serverUpgrade
         var errorDescription: String? {
             switch self {
             case .configuration: String(localized: "Check the server URL and certificate fingerprint.")
@@ -12,6 +12,7 @@ struct RemoteSyncClient: Sendable {
             case .response: String(localized: "The sync server returned an invalid response.")
             case .http(let status): String(localized: "The sync server returned HTTP \(status).")
             case .changed: String(localized: "Tinycast will retry syncing the latest changes.")
+            case .serverUpgrade: String(localized: "Update the sync server to sync planned dates and Pomodoro sessions.")
             }
         }
     }
@@ -109,10 +110,13 @@ struct RemoteSyncClient: Sendable {
         try JSONDecoder().decode(T.self, from: await data(request))
     }
 
-    private func json<T: Encodable>(_ path: [String], _ method: String, _ value: T) throws -> URLRequest {
-        var request = request(path, method)
+    private func json<T: Encodable>(
+        _ path: [String], _ method: String, _ value: T,
+        query: [URLQueryItem] = [], encoder: JSONEncoder = JSONEncoder()
+    ) throws -> URLRequest {
+        var request = request(path, method, query: query)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(value)
+        request.httpBody = try encoder.encode(value)
         return request
     }
 
@@ -165,10 +169,22 @@ struct RemoteSyncClient: Sendable {
         } catch Failure.http(404) { return false }
     }
 
-    func todos() async throws -> RemoteTodoBoardResponse { try await send(request(["todos"])) }
+    func todos(includeNoteLinks: Bool = true) async throws -> RemoteTodoBoardResponse {
+        try await send(request(["todos"], query: todoQuery(includeNoteLinks: includeNoteLinks)))
+    }
 
-    func putTodos(_ board: RemoteTodoBoardPutRequest) async throws -> RemoteTodoBoardResponse {
-        try await send(json(["todos"], "PUT", board))
+    func putTodos(
+        _ board: RemoteTodoBoardPutRequest, includesPlannedDay: Bool = false, includeNoteLinks: Bool = true
+    ) async throws -> RemoteTodoBoardResponse {
+        let encoder = JSONEncoder()
+        encoder.userInfo[RemoteTodoItem.includesPlannedDay] = includesPlannedDay
+        encoder.userInfo[RemoteTodoItem.includesSourceNote] = includesPlannedDay && includeNoteLinks
+        return try await send(json(
+            ["todos"], "PUT", board, query: todoQuery(includeNoteLinks: includeNoteLinks), encoder: encoder))
+    }
+
+    private func todoQuery(includeNoteLinks: Bool) -> [URLQueryItem] {
+        includeNoteLinks ? [] : [URLQueryItem(name: "include_note_links", value: "false")]
     }
 
     func pomodoro() async throws -> RemotePomodoroState { try await send(request(["pomodoro"])) }

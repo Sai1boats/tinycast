@@ -23,7 +23,7 @@ filters by pin, pending task or tag. The editor renders Markdown and local image
 - **Only the active note can be dirty.** Switching, creating, renaming, and deleting first flush it, so
   collection navigation cannot abandon an in-memory draft.
 - **Saving checks the revision read from disk.** A conflict keeps the draft in memory until the
-  user chooses Keep Draft or Load Disk Version.
+  user chooses Keep Draft, Load Disk Version or Save Draft as Copy.
 - **The sidebar indexes metadata.** Listings extract previews, tags and counts. Autosave reuses
   summaries for unchanged neighbours. A nonempty query still searches file bodies off-main.
 - **The editor is opt-in.** Its switch controls launcher commands and shortcuts. Enabling the editor
@@ -106,12 +106,15 @@ rename its file. Click a rendered hashtag to filter the sidebar.
 
 The initial split frame is 960 × 660 pt with a 260 pt sidebar, and the compact frame is 680 × 660 pt.
 The minimum sizes are 760 × 520 pt and 480 × 440 pt. ⌘\ toggles the sidebar. Double-click the
-free title band to place the panel at the top right of its display. The title-bar pin changes the
+free title band to place the panel at the top right of its display. Keep Window on Top in the title bar changes the
 window level, while ⌥⌘P pins the current note in the collection. Sidebar visibility, window level, stats mode and toolbar expansion are local UserDefaults state.
 The Mac also stores pinned filenames here. With Notes sync enabled, changes to those pins reach the other devices.
 
 ⌥⌘O opens the H1–H3 outline. Choosing a heading scrolls to its UTF-16 source range and flashes it.
 The actions menu offers Markdown and plain-text copy, image import, Finder, cleanup and Trash.
+Create Task from Line uses the selected text on one line or the current line. It opens a task
+draft for review and preserves the original Markdown. Open Source Note resolves the saved filename
+in the active Notes folder. A moved or renamed source may no longer be available.
 ⇧⌘C copies Markdown, ⌘O reveals the file, ⌘F opens native Find and ⌘⌫ requests Trash confirmation.
 Escape dismisses the active transient control before hiding the workspace and restoring focus.
 
@@ -120,7 +123,8 @@ Escape dismisses the active transient control before hiding the workspace and re
 Paste a screenshot, drop an image or use Insert Image. Finder file URLs take precedence over icon
 bitmaps. Imported files keep their format and pasted bitmaps become PNGs. Identical image bytes reuse
 the same asset. The first import creates `assets/` under the selected Notes folder. Moving a
-collection with its images requires copying that subdirectory alongside the Markdown files.
+collection manually requires copying that subdirectory alongside the Markdown files.
+Native backups include the local images referenced by Markdown, with duplicate bytes stored once.
 
 Standalone `![alt](assets/file.png)` references become TextKit 2 layout fragments. ImageIO
 downsamples previews off-main. The pixel cache has a 64 MiB cost limit and keys entries by file,
@@ -264,7 +268,9 @@ vetoes the quit.
 Every store save compares its expected SHA-256 revision with the file inside a coordinated write.
 An external edit displays an inline recovery bar. Keep Draft retries against the conflicting revision,
 so another external edit can raise a fresh conflict. Load Disk Version rereads the file and resets
-undo history. Reopening reloads a clean active note and preserves a dirty draft.
+undo history. View Changes compares disk and draft inline, displaying the two texts separately
+when they exceed the comparison limits. Save Draft as Copy claims a new file before reloading the
+original, retaining edits made during the operation. Reopening preserves a dirty draft.
 
 ## Verification
 

@@ -30,6 +30,13 @@ struct NotesTests {
     }
 
     private static func testWorkspace() async throws {
+        let task = "- [ ] 提交周报\n🌙 Draft"
+        check("a note task strips the Markdown checkbox", NoteTaskSelection.title(
+            in: task, selection: NSRange(location: 3, length: 0)) == "提交周报")
+        check("a partial selection preserves emoji", NoteTaskSelection.title(
+            in: task, selection: (task as NSString).range(of: "🌙")) == "🌙")
+        check("multiple lines never silently lose part of a selection", NoteTaskSelection.title(
+            in: task, selection: NSRange(location: 0, length: task.utf16.count)) == nil)
         let root = temporaryRoot("images")
         defer { try? FileManager.default.removeItem(at: root) }
         let repository = try repository(in: root)
@@ -613,6 +620,17 @@ struct NotesTests {
         check(
             "loading disk resets the editor and leaves the file untouched",
             store.source == "Disk version" && !store.isDirty && store.editorEpoch > failedEpoch)
+        store.updateSource("Third draft")
+        try "Newer disk version".write(to: activeURL, atomically: true, encoding: .utf8)
+        _ = await store.flush()
+        let originalIDs = Set(store.summaries.map(\.id))
+        await store.resolveConflictSaveCopy()
+        let copy = try require(store.summaries.first { !originalIDs.contains($0.id) })
+        let copyContent = try repository.load(copy.id).source
+        check(
+            "saving a conflict copy keeps both versions and leaves the original selected",
+            copyContent == "Third draft" && store.activeID == activeID
+                && store.source == "Newer disk version" && !store.isDirty)
     }
 
     private static func testCollectionMutationsFlushTheDraft() async throws {

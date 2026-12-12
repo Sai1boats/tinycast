@@ -5,7 +5,8 @@ struct TranslationTextEditor: NSViewRepresentable {
     @Binding var text: String
     let fontSize: CGFloat
     let onSubmit: () -> Void
-    let onHistory: (Bool) -> Void
+    let onHistory: (Bool) -> Bool
+    let onCompositionChange: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -27,6 +28,11 @@ struct TranslationTextEditor: NSViewRepresentable {
         editor.textContainer?.lineFragmentPadding = 0
         editor.delegate = context.coordinator
         editor.onHistory = onHistory
+        editor.onCompositionChange = { [weak coordinator = context.coordinator] editor, composing in
+            guard let coordinator else { return }
+            coordinator.parent.onCompositionChange(composing)
+            if !composing { coordinator.parent.text = editor.string }
+        }
         editor.setAccessibilityLabel(String(localized: "Source text"))
         editor.apply(fontSize: fontSize)
         scroll.documentView = editor
@@ -36,7 +42,7 @@ struct TranslationTextEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let editor = scroll.documentView as? Editor else { return }
-        if editor.string != text { editor.string = text }
+        if editor.string != text, !editor.hasMarkedText() { editor.string = text }
         if editor.font?.pointSize != fontSize { editor.apply(fontSize: fontSize) }
         editor.onHistory = onHistory
     }
@@ -45,7 +51,7 @@ struct TranslationTextEditor: NSViewRepresentable {
         var parent: TranslationTextEditor
         init(_ parent: TranslationTextEditor) { self.parent = parent }
         func textDidChange(_ notification: Notification) {
-            guard let editor = notification.object as? NSTextView else { return }
+            guard let editor = notification.object as? NSTextView, !editor.hasMarkedText() else { return }
             parent.text = editor.string
         }
         func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
@@ -61,8 +67,10 @@ struct TranslationTextEditor: NSViewRepresentable {
         }
     }
 
-    private final class Editor: NSTextView {
-        var onHistory: ((Bool) -> Void)?
+    final class Editor: NSTextView {
+        var onHistory: ((Bool) -> Bool)?
+        var onCompositionChange: ((Editor, Bool) -> Void)?
+        private var isComposing = false
 
         func apply(fontSize: CGFloat) {
             let font = NSFont.systemFont(ofSize: fontSize)
@@ -78,12 +86,32 @@ struct TranslationTextEditor: NSViewRepresentable {
 
         override func keyDown(with event: NSEvent) {
             if !hasMarkedText(), event.modifierFlags.intersection([.command, .option, .control, .shift]) == .option,
-                event.keyCode == 126 || event.keyCode == 125 {
-                onHistory?(event.keyCode == 126)
-                return
-            }
+                event.keyCode == 126 || event.keyCode == 125, onHistory?(event.keyCode == 126) == true { return }
             super.keyDown(with: event)
         }
+
+        override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+            updateComposition()
+        }
+
+        override func unmarkText() {
+            super.unmarkText()
+            updateComposition()
+        }
+
+        override func insertText(_ string: Any, replacementRange: NSRange) {
+            super.insertText(string, replacementRange: replacementRange)
+            updateComposition()
+        }
+
+        private func updateComposition() {
+            let composing = hasMarkedText()
+            guard composing != isComposing else { return }
+            isComposing = composing
+            onCompositionChange?(self, composing)
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             window?.initialFirstResponder = self

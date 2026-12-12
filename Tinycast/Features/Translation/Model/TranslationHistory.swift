@@ -11,10 +11,19 @@ struct TranslationHistory {
         index = nil
     }
 
+    func canMove(older: Bool) -> Bool {
+        if older { return (index ?? -1) + 1 < entries.count }
+        return index != nil
+    }
+
     mutating func move(older: Bool) -> TranslationResult? {
-        guard !entries.isEmpty else { return nil }
-        let next = index.map { $0 + (older ? 1 : -1) } ?? 0
-        index = min(max(next, 0), entries.count - 1)
-        return entries[index ?? 0]
+        guard canMove(older: older) else { return nil }
+        let next = (index ?? -1) + (older ? 1 : -1)
+        index = next >= 0 ? next : nil
+        return index.map { entries[$0] }
+    }
+
+    mutating func resetPosition() {
+        index = nil
     }
 }

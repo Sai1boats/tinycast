@@ -10,8 +10,13 @@ struct QRCodePreview: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: metrics.spacing.xl) {
+            VStack(spacing: metrics.spacing.md) {
                 if let entry {
+                    if coordinator.hasPendingInput(for: entry) {
+                        Label("History preview · Return generates a new code", systemImage: "clock")
+                            .font(metrics.typography.keyCap)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
                     if imageID == entry.id, let image {
                         Image(nsImage: image)
                             .resizable()
@@ -35,7 +40,12 @@ struct QRCodePreview: View {
                         .font(metrics.typography.keyCap)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     HStack(spacing: metrics.spacing.sm) {
-                        Button("Copy Image") { coordinator.copy(entry) }
+                        Button { coordinator.copy(entry) } label: {
+                            HStack(spacing: metrics.spacing.xs) {
+                                Text("Copy Preview")
+                                Text(verbatim: "⌘↵").foregroundStyle(Theme.Colors.textSecondary)
+                            }
+                        }
                         Button("Save Image…") { coordinator.save(entry) }
                     }
                     .buttonStyle(.borderless)

@@ -117,11 +117,13 @@ JSON Tools, Timestamp Converter, URL and Base64 codecs and JWT Viewer can recogn
 When one of those windows opens or becomes key, `UtilityCoordinator.checkClipboard` reads the
 clipboard's plain text through `UtilityClipboard` and asks `UtilityInputDetector.tool(for:)` what it
 is. Only a match for *that* window shows a banner above the action group — "The clipboard contains a
-JWT. Load it?" — with **Load** and a quiet ×. The text is classified in memory and dropped; the
-coordinator keeps only the pasteboard's `changeCount`. Load reads the clipboard again, refuses if it
-no longer matches, then fills the input and runs the primary operation (format, convert, decode or
-inspect; Base64 picks the alphabet that decodes). Dismissing, loading or Read Clipboard all retire the
-banner for that clipboard change, so it returns only after something new is copied.
+JWT. Load it?" — with **Load** and a quiet ×. The text is classified in memory and dropped. The
+coordinator keeps the pasteboard's `changeCount` and the detected unit for a timestamp. Load checks
+the offered version against the live clipboard before filling the input and running the primary
+operation. A different version refreshes the suggestion and preserves the current input, even
+when the new copy is the same kind of data. Timestamp loads use the unit stated in the banner,
+manual conversions keep the selected unit, and Base64 loads choose the alphabet that decodes.
+Dismissing, loading or Read Clipboard retires the banner for that clipboard version.
 
 Copies marked secret — `org.nspasteboard.ConcealedType`, `TransientType` or `com.apple.is-sensitive`,
 the same set clipboard history skips — are never inspected. Hash, Diff, UUID and Currency take any
@@ -135,7 +137,8 @@ hex digest or an ordinary word never qualifies.
 
 Root search offers the same recognition for a pasted JWT or JSON document: **Open in JWT Viewer** or
 **Open in JSON Tools** leads the results and opens the tool already working on the query (see
-[contextual commands](launcher.md#contextual-commands)).
+[contextual commands](launcher.md#contextual-commands)). Timestamps, encoded text and web addresses
+offer their tool in root search's Actions menu.
 
 ## Verification
 

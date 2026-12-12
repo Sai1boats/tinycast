@@ -22,11 +22,25 @@ if [ "${1:-}" = "--exec" ]; then
         : > "$BIN/$name.failed"
         exit 0
     }
+    # Bash also writes signal diagnostics to time's stderr. Only the duration belongs on stdout.
+    read_duration() {
+        duration="?"
+        while IFS= read -r line; do
+            if [[ $line =~ ^[0-9]+[.,][0-9]+$ ]]; then
+                duration=$line
+            elif [ -n "$line" ]; then
+                printf '%s\n' "$line" >> "$BIN/$name.log"
+            fi
+        done < "$BIN/$name.time"
+    }
     TIMEFORMAT=%1R
-    if ! compiled=$( { time swiftc -swift-version 6 "$opt" "$@" "Tests/$name.swift" -o "$BIN/$name" > "$BIN/$name.log" 2>&1; } 2>&1 ); then
+    if ! { time swiftc -swift-version 6 "$opt" "$@" "Tests/$name.swift" -o "$BIN/$name" > "$BIN/$name.log" 2>&1; } 2> "$BIN/$name.time"; then
+        read_duration
         fail "did not compile"
     fi
-    { time "$BIN/$name" > "$BIN/$name.log" 2>&1; } 2> "$BIN/$name.time" &
+    read_duration
+    compiled=$duration
+    { time "$BIN/$name" >> "$BIN/$name.log" 2>&1; } 2> "$BIN/$name.time" &
     pid=$!
     # macOS ships no `timeout`, so the worker polls; a wedged harness must fail, not stall.
     ticks=0
@@ -41,7 +55,8 @@ if [ "${1:-}" = "--exec" ]; then
     done
     wait "$pid"
     status=$?
-    took=$(< "$BIN/$name.time")
+    read_duration
+    took=$duration
     if [ "$status" -gt 128 ]; then fail "crashed (signal $((status - 128))) after ${took}s"; fi
     if [ "$status" -ne 0 ]; then fail "assertion failed after ${took}s"; fi
     printf '\033[32mok\033[0m    %-25s %5ss  \033[2m(compile %ss)\033[0m\n' "$name" "$took" "$compiled"
@@ -51,6 +66,14 @@ fi
 failed=()
 ran=0
 only="${1:-}"
+
+case "$only" in
+    ""|--index|ext-test|mcp-stdio-test|mcp-oauth-test|opencode-catalog-test)
+        if ! node --version >/dev/null; then
+            echo "Node.js could not start. Put a working node on PATH and verify with node --version." >&2
+            exit 2
+        fi;;
+esac
 
 # `--index` feeds harness compile commands to .compile, as xcodebuild never compiles Tests/.
 emit_db=0
@@ -226,6 +249,21 @@ todo_sources=(
     Tinycast/Platform/Images/SystemIconTheme.swift
     Tinycast/DesignSystem/Interaction/Motion.swift
 )
+run today-test             Tinycast/Features/Today/Model/*.swift Tinycast/Features/Todos/Model/*.swift \
+                           Tinycast/Features/Calendar/Model/*.swift
+run workflows-test         Tinycast/Features/Workflows/Model/*.swift \
+                           Tinycast/Features/Workflows/Service/{WorkflowRunner,WorkflowRepository}.swift \
+                           Tinycast/Features/Workflows/UI/WorkflowDraft.swift
+FINDER=Tinycast/Features/FinderTools
+run finder-menu-test       "$FINDER/Model/FinderMenu.swift" "$FINDER/UI/FinderMenuCatalog.swift" \
+                           "$FINDER/Service/FinderBridge.swift" "$FINDER/Service/FinderSelection.swift"
+run finder-files-test      Tinycast/Platform/Compression/Zlib.swift "$FINDER"/Model/FinderDocument*.swift \
+                           "$FINDER/Service/FinderFileService.swift"
+run finder-inspect-test    "$FINDER/Model/FinderInspectPlan.swift" "$FINDER/Service/FinderInspectRunner.swift"
+run file-batch-test        Tinycast/Features/FileBatch/Model/*.swift Tinycast/Features/FileBatch/Service/*.swift
+run local-transfer-test    Tinycast/Features/Transfer/Model/*.swift Tinycast/Features/Transfer/Service/*.swift
+run ports-test             Tinycast/Features/Ports/Model/*.swift Tinycast/Features/Ports/Service/*.swift
+run todo-quick-entry-test  Tinycast/Features/Todos/Model/*.swift
 run local-todos-test "${todo_sources[@]}"
 run qr-code-ui-test        Tinycast/Features/QRCode/Model/*.swift \
                            Tinycast/Features/QRCode/Service/*.swift \
@@ -799,7 +837,12 @@ run backup-archive-test    Tinycast/Platform/AppPaths.swift \
                            Tinycast/Features/Backup/Model/BackupCategory.swift \
                            Tinycast/Features/Backup/Model/BackupClipboardItem.swift \
                            Tinycast/Features/Backup/Model/BackupManifest.swift \
-                           Tinycast/Features/Backup/Service/BackupStaging.swift
+                           Tinycast/Features/Backup/Service/BackupStaging.swift \
+                           Tinycast/Features/Backup/Service/BackupNotes.swift \
+                           Tinycast/Features/Backup/Model/BackupTodos.swift \
+                           Tinycast/Features/Todos/Model/*.swift \
+                           Tinycast/Platform/Signposts.swift $L/SearchRelevance.swift \
+                           Tinycast/Features/Notes/Model/*.swift Tinycast/Features/Notes/Service/*.swift
 E=Tinycast/Features/Extensions
 run symbols-test           $E/Service/SymbolCatalog.swift
 run ext-cleanup-test       $E/Service/ExtensionCleanup.swift \

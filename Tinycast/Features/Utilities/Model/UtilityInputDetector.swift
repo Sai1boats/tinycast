@@ -11,7 +11,7 @@ enum UtilityInputDetector {
         guard !value.isEmpty, value.utf8.count <= limit else { return nil }
         if isJWT(value) { return .jwt }
         if isJSON(value) { return .json }
-        if isTimestamp(value) { return .timestamp }
+        if timestampUnit(for: value) != nil { return .timestamp }
         if isPercentEncoded(value) { return .urlCodec }
         if base64Alphabet(for: value) != nil { return .base64 }
         return nil
@@ -32,11 +32,13 @@ enum UtilityInputDetector {
     }
 
     /// Ten-digit seconds or thirteen-digit milliseconds, the two spellings tools actually emit.
-    static func isTimestamp(_ value: String) -> Bool {
+    static func timestampUnit(for value: String) -> TimestampConverter.Unit? {
         guard value.count == 10 || value.count == 13, value.allSatisfy(\.isASCII), value.allSatisfy(\.isNumber),
             let utc = TimeZone(identifier: "UTC")
-        else { return false }
-        return (try? TimestampConverter.fromTimestamp(value, unit: .automatic, timeZone: utc)) != nil
+        else { return nil }
+        let unit: TimestampConverter.Unit = value.count == 10 ? .seconds : .milliseconds
+        guard (try? TimestampConverter.fromTimestamp(value, unit: unit, timeZone: utc)) != nil else { return nil }
+        return unit
     }
 
     static func isPercentEncoded(_ value: String) -> Bool {

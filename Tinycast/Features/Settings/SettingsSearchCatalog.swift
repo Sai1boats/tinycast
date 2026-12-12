@@ -110,7 +110,7 @@ enum SettingsSearchCatalog {
 
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
-        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
+        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + finderMenu + windowManagement
         + navigation + notes + pomodoro + calendar + emoji + ai + quickActions + translation
         + dictation + extensions + permissions
         + backup + about
@@ -387,6 +387,14 @@ enum SettingsSearchCatalog {
         .init(.dictationOutput, "When finished"),
         .init(.dictationOutput, "Adapt capitalization", keywords: ["uppercase", "lowercase", "sentence"]),
         .init(.dictationOutput, "Insert while recording", keywords: ["live", "streaming", "chunk", "pause"])
+    ]
+
+    private static let finderMenu: [SettingsSearchEntry] = [
+        .init(pane: .finderMenu, keywords: ["right click", "context menu", "访达", "右键"]),
+        .init(group: .finderExtension, "Finder Extension", keywords: ["enable", "services"]),
+        .init(group: .finderFolders, "Favorite Folders", keywords: ["move", "copy", "paste"]),
+        .init(group: .finderWorkflows, "Workflows", keywords: ["run", "selection"]),
+        .init(group: .finderActions, "Menu Actions", keywords: ["sort", "hide", "new file", "hash", "duplicates"])
     ]
 
     private static let fileSearch: [SettingsSearchEntry] = [

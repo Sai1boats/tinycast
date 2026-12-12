@@ -15,6 +15,8 @@ struct ClipboardCoordinatorTests {
         await tooLongEditIsRefused()
         await changedScreenKeepsItsSelection()
         await cancelledAndEmptyEditsChangeNothing()
+        mergesTextInSelectionOrder()
+        mergeSelectionExpiresAndTracksLiveHistory()
         print("\(passes) passed, \(failures) failed")
         if failures > 0 { exit(1) }
     }
@@ -168,6 +170,50 @@ struct ClipboardCoordinatorTests {
             fixture.palette.mode == .launcher && fixture.palette.query == "launcher query"
                 && fixture.palette.selection == 2,
             "a screen opened during editing keeps its own query and selection")
+    }
+
+    static func mergesTextInSelectionOrder() {
+        let fixture = Fixture()
+        defer { fixture.cleanUp() }
+        fixture.palette.noteVisible(true)
+        let second = fixture.store.items[0]
+        fixture.coordinator.toggleMergeItem(fixture.item)
+        fixture.coordinator.toggleMergeItem(second)
+        fixture.coordinator.toggleMergeItem(fixture.item)
+        fixture.coordinator.toggleMergeItem(fixture.item)
+        fixture.palette.query = "different filter"
+        fixture.palette.clipboardFilter = .image
+        let count = fixture.store.items.count
+        expect(
+            fixture.coordinator.mergeItems?.map(\.id) == [second.id, fixture.item.id],
+            "selection keeps its order across search and type filters")
+        fixture.coordinator.copyMergedText()
+        expect(
+            Paster.plainCopies == ["draft another row\ndraft selected"],
+            "selected text is joined with a newline")
+        expect(fixture.coordinator.mergeItems == nil, "copy closes the selection")
+        expect(
+            fixture.store.items.count == count && Paster.copies.isEmpty,
+            "copy does not edit or promote entries")
+    }
+
+    static func mergeSelectionExpiresAndTracksLiveHistory() {
+        let fixture = Fixture()
+        defer { fixture.cleanUp() }
+        fixture.palette.noteVisible(true)
+        let second = fixture.store.items[0]
+        fixture.coordinator.toggleMergeItem(fixture.item)
+        fixture.coordinator.toggleMergeItem(second)
+        fixture.store.remove(second)
+        expect(
+            fixture.coordinator.mergeItems?.map(\.id) == [fixture.item.id], "deleted items leave the preview")
+        fixture.coordinator.copyMergedText()
+        expect(Paster.plainCopies.isEmpty, "a single remaining item cannot be merged")
+        fixture.coordinator.cancelMerge()
+        expect(fixture.coordinator.mergeItems == nil, "cancel clears selection without writing")
+        fixture.coordinator.toggleMergeItem(fixture.item)
+        fixture.palette.prepare(mode: .clipboard)
+        expect(fixture.coordinator.mergeItems == nil, "a new presentation cannot inherit old selections")
     }
 
     static func expect(_ condition: Bool, _ message: String) {

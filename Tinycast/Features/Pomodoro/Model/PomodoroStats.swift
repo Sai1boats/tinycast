@@ -46,6 +46,10 @@ extension PomodoroStats {
     struct FocusAccumulator: Sendable, Equatable {
         private(set) var pending: TimeInterval = 0
 
+        init(pending: TimeInterval = 0) {
+            self.pending = pending
+        }
+
         mutating func record(_ interval: TimeInterval) -> Int {
             pending += Swift.max(0, interval)
             let whole = Int(pending)

@@ -46,8 +46,8 @@ struct SettingsFileTest {
             SettingsFileKey.sections == [
                 "general", "appearance", "hyperKey", "calculator", "search", "applications",
                 "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai",
-                "quickActions", "translation", "dictation", "fileSearch", "notes", "pomodoro", "snippets", "navigation",
-                "windowManagement", "clipboard", "emoji", "calendar", "extensions", "remoteSync"
+                "quickActions", "translation", "dictation", "fileSearch", "finderMenu", "notes", "pomodoro", "snippets",
+                "navigation", "windowManagement", "clipboard", "emoji", "calendar", "extensions", "remoteSync"
             ])
 
         check(

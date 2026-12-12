@@ -22,12 +22,27 @@ final class TranslationCoordinator {
         let session: UUID
     }
 
+    private struct SourceInput {
+        var text = ""
+        var source = "auto"
+        var destination = "auto"
+    }
+
+    private struct Draft {
+        let input: SourceInput
+        let selection: NSRange
+        let capturedAppName: String?
+        let result: TranslationResult?
+    }
+
     private unowned let core: AppCore
     private let palette: PaletteCoordinator
     private let injector: TextInjector
     private let panels = TranslationPanelController()
     private var target: NSRunningApplication?
     private var history = TranslationHistory()
+    private var draft: Draft?
+    private var input = SourceInput()
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var selectionProbe: Task<Void, Never>?
     private var generation = 0
@@ -38,16 +53,36 @@ final class TranslationCoordinator {
     private var configurationIssue: TranslationEngine?
     private var hasBaiduCredentials: Bool?
 
-    var text = "" {
-        didSet {
-            guard oldValue != text else { return }
+    var text: String {
+        get { input.text }
+        set {
+            guard newValue != input.text else { return }
+            input.text = newValue
             capturedAppName = nil
+            leaveHistory()
             invalidate()
         }
     }
-    var source = "auto" { didSet { if oldValue != source { invalidate() } } }
-    var destination = "auto" { didSet { if oldValue != destination { invalidate() } } }
+    var source: String {
+        get { input.source }
+        set {
+            guard newValue != input.source else { return }
+            input.source = newValue
+            leaveHistory()
+            invalidate()
+        }
+    }
+    var destination: String {
+        get { input.destination }
+        set {
+            guard newValue != input.destination else { return }
+            input.destination = newValue
+            leaveHistory()
+            invalidate()
+        }
+    }
     private(set) var capturedAppName: String?
+    private(set) var isComposingSource = false
     private(set) var result: TranslationResult?
     private(set) var partial: TranslationResult?
     private(set) var progress: Progress?
@@ -83,6 +118,14 @@ final class TranslationCoordinator {
         return requestedLanguages
     }
     var canTranslate: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var pasteDestinationName: String? {
+        guard let target, !target.isTerminated else { return nil }
+        return target.localizedName
+    }
+    var canPasteResult: Bool {
+        guard let result, !result.text.isEmpty, let target else { return false }
+        return !target.isTerminated
+    }
 
     init(core: AppCore, palette: PaletteCoordinator, injector: TextInjector) {
         self.core = core
@@ -105,7 +148,7 @@ final class TranslationCoordinator {
         panels.show(self)
         panels.focus()
 
-        guard let capturedTarget, Permissions.isAccessibilityTrusted() else { return }
+        guard let capturedTarget, !isComposingSource, Permissions.isAccessibilityTrusted() else { return }
         let currentSession = session
         let version = generation
         isReadingSelection = true
@@ -130,7 +173,8 @@ final class TranslationCoordinator {
     }
 
     func selectEngine(_ engine: TranslationEngine) {
-        guard engine != activeEngine else { return }
+        guard engine != activeEngine, !isComposingSource else { return }
+        if let draft { restore(draft) }
         engineOverride = engine
         if canTranslate { translate() } else { invalidate() }
     }
@@ -150,10 +194,12 @@ final class TranslationCoordinator {
     }
 
     func submit() {
+        guard !isComposingSource else { return }
         if isTranslating { stopTranslation() } else if canTranslate { translate() }
     }
 
     func translate() {
+        leaveHistory()
         invalidate()
         let input = text
         do {
@@ -187,6 +233,7 @@ final class TranslationCoordinator {
     }
 
     func swapLanguages() {
+        guard !isComposingSource else { return }
         let from = result?.source ?? source
         let to = result?.target ?? destination
         guard from != "auto", to != "auto", TranslationLanguage.codes.contains(from),
@@ -201,14 +248,46 @@ final class TranslationCoordinator {
         if let translated { text = translated }
     }
 
-    func browseHistory(older: Bool) {
-        guard let entry = history.move(older: older) else { return }
+    func canBrowseHistory(older: Bool) -> Bool {
+        !isComposingSource && history.canMove(older: older)
+    }
+
+    @discardableResult
+    func browseHistory(older: Bool) -> Bool {
+        guard canBrowseHistory(older: older) else { return false }
+        if history.index == nil {
+            draft = Draft(input: input, selection: panels.sourceSelection, capturedAppName: capturedAppName,
+                          result: result)
+        }
         invalidate()
-        capturedAppName = nil
-        text = entry.original
-        source = entry.source
-        destination = entry.target
-        result = entry
+        if let entry = history.move(older: older) {
+            capturedAppName = nil
+            input = SourceInput(text: entry.original, source: entry.source, destination: entry.target)
+            result = entry
+            panels.presentSource(entry.original, selection: NSRange(location: 0, length: 0))
+        } else if let draft {
+            restore(draft)
+        }
+        return true
+    }
+
+    private func restore(_ draft: Draft) {
+        input = draft.input
+        capturedAppName = draft.capturedAppName
+        result = draft.result
+        panels.presentSource(text, selection: draft.selection)
+        leaveHistory()
+    }
+
+    private func leaveHistory() {
+        guard draft != nil else { return }
+        draft = nil
+        history.resetPosition()
+    }
+
+    func sourceCompositionChanged(_ composing: Bool) {
+        isComposingSource = composing
+        if composing { cancelSelectionProbe() }
     }
 
     func readClipboard() {
@@ -227,6 +306,7 @@ final class TranslationCoordinator {
     }
 
     func pasteResult() {
+        guard !isComposingSource else { return }
         guard let result, !result.text.isEmpty, let target, !target.isTerminated
         else {
             message = String(localized: "No destination app. Copy the translation instead.")
@@ -257,7 +337,9 @@ final class TranslationCoordinator {
         capturedAppName = nil
         engineOverride = nil
         hasBaiduCredentials = nil
-        text = ""
+        input = SourceInput(source: draft?.input.source ?? source, destination: draft?.input.destination ?? destination)
+        leaveHistory()
+        isComposingSource = false
         isExpanded = false
         panels.dismiss()
     }
@@ -370,25 +452,45 @@ final class TranslationCoordinator {
         _ request: Request, credentials: BaiduTranslationService.Credentials
     ) async throws -> TranslationResult {
         try BaiduTranslation.validateDocument(request.text, source: request.source, target: request.target)
-        let chunks = TranslationChunks.split(request.text)
-        progress = Progress(completed: 0, total: chunks.count)
-        var combined: TranslationResult?
-        for (index, chunk) in chunks.enumerated() {
-            if index > 0 {
-                // Baidu's standard tier accepts one request per second.
-                try await Task.sleep(for: .milliseconds(1100))
+        let chunks = try TranslationChunks.split(request.text)
+        let total = chunks.count { !$0.allSatisfy(\.isWhitespace) }
+        guard total > 0 else { throw BaiduTranslation.Failure.empty }
+        progress = Progress(completed: 0, total: total)
+        var completed = 0
+        var original = ""
+        var paragraphs: [TranslationResult.Paragraph] = []
+        var source = request.source
+        var target = request.target
+        for chunk in chunks {
+            let next: [TranslationResult.Paragraph]
+            if chunk.allSatisfy(\.isWhitespace) {
+                next = TranslationResult.lines(in: chunk).map {
+                    .init(source: $0.content, text: $0.content, lineEnding: $0.ending)
+                }
+            } else {
+                if completed > 0 {
+                    // Baidu's standard tier accepts one request per second.
+                    try await Task.sleep(for: .milliseconds(1100))
+                    try checkCurrent(request)
+                }
+                let piece = try await BaiduTranslationService.translate(
+                    text: chunk, source: source, target: target, credentials: credentials)
                 try checkCurrent(request)
+                source = piece.source
+                target = piece.target
+                next = piece.paragraphs
+                completed += 1
             }
-            let piece = try await BaiduTranslationService.translate(
-                text: chunk, source: combined?.source ?? request.source, target: combined?.target ?? request.target,
-                credentials: credentials)
-            try checkCurrent(request)
-            combined = combined.map { $0.appending(piece) } ?? piece
-            partial = combined
-            progress = Progress(completed: index + 1, total: chunks.count)
+            original += chunk
+            TranslationResult.append(next, to: &paragraphs)
+            if completed > 0 {
+                partial = TranslationResult(
+                    original: original, paragraphs: paragraphs, source: source, target: target, provider: .baidu)
+            }
+            progress = Progress(completed: completed, total: total)
         }
-        guard let combined else { throw BaiduTranslation.Failure.empty }
-        return combined
+        return TranslationResult(
+            original: request.text, paragraphs: paragraphs, source: source, target: target, provider: .baidu)
     }
 
     private func isCurrent(_ version: Int, _ currentSession: UUID) -> Bool {

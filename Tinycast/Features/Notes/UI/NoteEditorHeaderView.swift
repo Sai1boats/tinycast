@@ -57,15 +57,28 @@ struct NoteEditorHeaderView: View {
                 ) {
                     notes.toggleMenu(.outline)
                 }
-                NoteToolButton(
-                    notes.isAlwaysOnTop ? "pin.fill" : "pin", String(localized: "Always on Top"),
-                    selected: notes.isAlwaysOnTop, action: notes.toggleFloating)
+                BarButton(isSelected: notes.isAlwaysOnTop, isCompact: true, action: notes.toggleFloating) {
+                    HStack(spacing: Theme.Spacing.xs) {
+                        SymbolImage(name: "macwindow.on.rectangle", size: Theme.Size.noteGlyph)
+                        Text("Keep Window on Top")
+                            .font(.caption)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                }
+                .focusable(false)
+                .accessibilityLabel(String(localized: "Keep Window on Top"))
+                .tooltip(String(localized: "Keep Window on Top"))
                 NoteToolButton(
                     "ellipsis", String(localized: "More Actions"), selected: notes.menu == .actions
                 ) {
                     notes.toggleMenu(.actions)
                 }
-            }.padding(Theme.Spacing.xs).frosted(in: Capsule())
+            }
+            .fixedSize()
+            .foregroundStyle(Theme.Colors.textPrimary)
+            .padding(Theme.Spacing.xs)
+            .frosted(in: Capsule())
         }
         .padding(.leading, notes.isSidebarVisible ? Theme.Spacing.xl : Theme.Size.noteTrafficLightInset * 4)
         .padding(.trailing, Theme.Spacing.xl).frame(height: Theme.Size.noteTitlebar)

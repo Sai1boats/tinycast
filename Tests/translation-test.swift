@@ -42,11 +42,11 @@ struct TranslationTests {
             Data(#"{"from":"en","to":"zh","trans_result":[{"src":"a","dst":"甲"},{"src":"b","dst":"乙"}]}"#.utf8),
             original: "a\n\n  \nb")
         precondition(spaced.text == "甲\n\n\n乙", "blank source lines survive as blank paragraphs")
-        let mismatched = TranslationResult.paragraphs(original: "one line", translations: [("x", "1"), ("y", "2")])
-        precondition(mismatched.map(\.text) == ["1", "2"], "an unexpected segment count keeps Baidu's own pairs")
-        let joined = spaced.appending(result)
-        precondition(joined.text == "甲\n\n\n乙\n你好\n世界" && joined.original == "a\n\n  \nb\nhello\nworld")
-        testChunks()
+        let mixed = try BaiduTranslation.decode(data, original: "\r\nhello\r\n\rworld\n")
+        precondition(mixed.text == "\r\n你好\r\n\r世界\n")
+        let sameLine = try BaiduTranslation.decode(data, original: "one line\r\n")
+        precondition(sameLine.text == "你好世界\r\n", "multiple provider segments can belong to one source line")
+        try testChunks()
         testFallbackPolicy()
         testPrompts()
         testLanguages()
@@ -73,8 +73,9 @@ struct TranslationTests {
         precondition(history.move(older: true)?.original == "24")
         precondition(history.move(older: true)?.original == "23")
         precondition(history.move(older: false)?.original == "24")
-        for _ in 0..<30 { _ = history.move(older: true) }
-        precondition(history.move(older: true)?.original == "5")
+        precondition(history.move(older: false) == nil && !history.canMove(older: false))
+        for _ in 0..<19 { _ = history.move(older: true) }
+        precondition(history.move(older: true)?.original == "5" && !history.canMove(older: true))
         history.append(result)
         history.append(result)
         precondition(history.entries.filter { $0 == result }.count == 1)
@@ -82,27 +83,47 @@ struct TranslationTests {
         print("Translation signing, encoding, validation, responses, language selection and history passed")
     }
 
-    static func testChunks() {
-        precondition(TranslationChunks.split("short\ntext") == ["short\ntext"])
-        precondition(TranslationChunks.split(" \n\t").isEmpty, "blank text sends nothing")
+    static func testChunks() throws {
+        let short = try TranslationChunks.split("short\ntext")
+        precondition(short == ["short\ntext"])
+        let blank = try TranslationChunks.split(" \n\t")
+        precondition(blank.isEmpty, "blank text sends nothing")
+        let regression = String(repeating: "a", count: 5901)
+        let nearlyFull = try TranslationChunks.split(regression)
+        precondition(nearlyFull == [regression])
+
         let paragraph = String(repeating: "句子。", count: 400)
         let document = (0..<12).map { _ in paragraph }.joined(separator: "\n\n")
-        let chunks = TranslationChunks.split(document)
-        precondition(chunks.count > 1 && chunks.allSatisfy { $0.utf8.count <= TranslationChunks.requestLimit })
-        precondition(chunks.joined(separator: "\n") == document, "chunks rejoin to the exact source")
         let line = String(repeating: "word ", count: 1500) + "end."
-        let pieces = TranslationChunks.split(line)
-        precondition(pieces.count > 1 && pieces.allSatisfy { $0.utf8.count <= TranslationChunks.requestLimit })
-        precondition(pieces.joined(separator: "\n").replacingOccurrences(of: "\n", with: "") == line,
-                     "an overlong line keeps every character")
+        let uneven = Array(repeating: String(repeating: "x", count: 3001), count: 19).joined(separator: "\n")
         let sentences = String(repeating: "很长的一句话。", count: 400)
-        precondition(TranslationChunks.split(sentences).dropLast().allSatisfy { $0.hasSuffix("。") },
-                     "an overlong line breaks after sentences")
+        let sentenceChunks = try TranslationChunks.split(sentences)
+        precondition(sentenceChunks.dropLast().allSatisfy { $0.hasSuffix("。") })
         let emoji = String(repeating: "👩‍💻", count: 1000)
-        precondition(TranslationChunks.split(emoji).joined() == emoji, "grapheme clusters are never cut")
-        let padded = String(repeating: "\n", count: 50) + String(repeating: "x", count: 5990)
-        precondition(TranslationChunks.split("a\n" + padded).allSatisfy {
-            $0.utf8.count <= TranslationChunks.requestLimit })
+        let padded = String(repeating: "\n", count: 12_001) + line + String(repeating: " \r\n", count: 5_000)
+        let mixed = String(repeating: "word\r\n\r\n ", count: 2000) + line + "\r"
+        for input in [document, line, uneven, sentences, emoji, padded, mixed] {
+            let chunks = try TranslationChunks.split(input)
+            precondition(chunks.count > 1 && chunks.count <= TranslationChunks.maximumChunks)
+            precondition(chunks.allSatisfy { !$0.isEmpty && $0.utf8.count <= TranslationChunks.requestLimit })
+            precondition(Array(chunks.joined().utf8) == Array(input.utf8), "chunking preserves every original byte")
+            precondition(chunks.flatMap(Array.init) == Array(input), "chunking preserves grapheme clusters")
+        }
+        let wideGrapheme = "a" + String(repeating: "\u{301}", count: 3000)
+        let indivisible = String(repeating: "👩‍💻", count: 5454) + "abcdef"
+        for input in [wideGrapheme, indivisible, String(repeating: "a", count: 60_001)] {
+            do {
+                _ = try TranslationChunks.split(input)
+                preconditionFailure("An out-of-bounds document escaped preflight")
+            } catch BaiduTranslation.Failure.tooLong { }
+        }
+        var joined: [TranslationResult.Paragraph] = []
+        TranslationResult.append([.init(source: "he", text: "你")], to: &joined)
+        TranslationResult.append([.init(source: "llo", text: "好", lineEnding: "\r\n")], to: &joined)
+        TranslationResult.append([.init(source: "", text: "", lineEnding: "\n"),
+                                  .init(source: "world", text: "世界")], to: &joined)
+        precondition(joined.map(\.textWithEnding).joined() == "你好\r\n\n世界")
+        precondition(joined.first?.source == "hello", "a split inside a line must still produce a single paragraph")
     }
 
     static func testFallbackPolicy() {

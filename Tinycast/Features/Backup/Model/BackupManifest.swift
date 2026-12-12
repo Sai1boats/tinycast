@@ -20,11 +20,14 @@ struct BackupManifest: Codable, Sendable, Equatable {
 }
 
 enum BackupFormatError: LocalizedError, Equatable {
+    case unsavedNote
     case unreadable
     case unsupportedFormat(found: Int)
 
     var errorDescription: String? {
         switch self {
+        case .unsavedNote:
+            return String(localized: "Save the open note or resolve its conflict before exporting.")
         case .unreadable:
             return String(localized: "This file isn't a Tinycast backup, or it's damaged.")
         case .unsupportedFormat(let found):

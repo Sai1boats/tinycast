@@ -1,64 +1,42 @@
 import Foundation
 
-/// Long text becomes whole lines grouped under Baidu's per-request limit, in reading order.
 enum TranslationChunks {
     static let requestLimit = 6000
     static let maximumChunks = 10
     static let totalLimit = requestLimit * maximumChunks
 
-    /// Room for the blank lines a chunk may carry ahead of a line split to the piece limit.
-    private static let blankLineAllowance = 100
+    static func split(_ text: String) throws -> [String] {
+        guard text.utf8.count <= totalLimit else { throw BaiduTranslation.Failure.tooLong }
+        guard !text.allSatisfy(\.isWhitespace) else { return [] }
+        if let chunks = split(text, prefersBreaks: true) ?? split(text, prefersBreaks: false) { return chunks }
+        throw BaiduTranslation.Failure.tooLong
+    }
 
-    static func split(_ text: String, limit: Int = requestLimit) -> [String] {
-        let pieceLimit = max(limit - blankLineAllowance, limit / 2)
-        let lines = text.components(separatedBy: "\n").flatMap { pieces(of: $0, limit: pieceLimit) }
+    private static func split(_ text: String, prefersBreaks: Bool) -> [String]? {
         var chunks: [String] = []
-        var current: [String] = []
-        var size = 0
-        for line in lines {
-            let added = line.utf8.count + (current.isEmpty ? 0 : 1)
-            if !current.isEmpty, size + added > limit, current.contains(where: isFilled) {
-                chunks.append(current.joined(separator: "\n"))
-                current = []
-                size = 0
+        var start = text.startIndex
+        while start < text.endIndex {
+            guard chunks.count < maximumChunks else { return nil }
+            var end = start
+            var size = 0
+            var lineBreak: String.Index?
+            var sentenceBreak: String.Index?
+            while end < text.endIndex {
+                let next = text.index(after: end)
+                size += text[end..<next].utf8.count
+                guard size <= requestLimit else { break }
+                let character = text[end]
+                if prefersBreaks {
+                    if character.isNewline { lineBreak = next }
+                    if "。！？；.!?;".contains(character) { sentenceBreak = next }
+                }
+                end = next
             }
-            size += line.utf8.count + (current.isEmpty ? 0 : 1)
-            current.append(line)
-        }
-        if current.contains(where: isFilled) {
-            chunks.append(current.joined(separator: "\n"))
-        } else if !current.isEmpty, !chunks.isEmpty {
-            chunks[chunks.count - 1] += "\n" + current.joined(separator: "\n")
+            guard start < end else { return nil }
+            let breakAt = end == text.endIndex ? end : lineBreak ?? sentenceBreak ?? end
+            chunks.append(String(text[start..<breakAt]))
+            start = breakAt
         }
         return chunks
-    }
-
-    private static func isFilled(_ line: String) -> Bool {
-        !line.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    /// An overlong line breaks after a sentence where it can, otherwise between characters.
-    private static func pieces(of line: String, limit: Int) -> [String] {
-        guard line.utf8.count > limit else { return [line] }
-        var pieces: [String] = []
-        var current = ""
-        var lastBreak: String.Index?
-        for character in line {
-            if current.utf8.count + character.utf8.count > limit {
-                if let lastBreak, lastBreak < current.endIndex {
-                    pieces.append(String(current[..<lastBreak]))
-                    current = String(current[lastBreak...])
-                }
-                if current.utf8.count + character.utf8.count > limit {
-                    pieces.append(current)
-                    current = ""
-                }
-                lastBreak = nil
-            }
-            current.append(character)
-            if "。！？；.!?;".contains(character) { lastBreak = current.endIndex }
-        }
-        if !current.isEmpty { pieces.append(current) }
-        return pieces
     }
 }

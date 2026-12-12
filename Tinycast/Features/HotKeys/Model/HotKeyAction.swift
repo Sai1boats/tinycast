@@ -8,6 +8,7 @@ enum HotKeyAction: Hashable, Sendable {
     case command(CommandID)
     case app(bundleID: String)
     case settingsPane(bundleID: String)
+    case workflow(id: UUID)
     case customCommand(id: UUID)
     case systemAction(id: SystemAction.ID)
     case windowCommand(id: WindowCommand.ID)
@@ -29,6 +30,7 @@ enum HotKeyAction: Hashable, Sendable {
         case .command(let id): "hotkey." + id.rawValue
         case .app(let bundleID): "hotkey.app." + bundleID
         case .settingsPane(let bundleID): "hotkey.pane." + bundleID
+        case .workflow(let id): "hotkey.workflow." + id.uuidString.lowercased()
         case .customCommand(let id): "hotkey.customCommand." + id.uuidString.lowercased()
         case .systemAction(let id): "hotkey.systemAction." + id.rawValue
         case .windowCommand(let id): "hotkey.windowCommand." + id.rawValue

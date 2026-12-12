@@ -57,16 +57,20 @@ struct NotesAssetStore: Sendable {
             data = png as Data
             ext = "png"
         }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let type = CGImageSourceGetType(source), UTType(type as String)?.conforms(to: .image) == true,
-            CGImageSourceCopyPropertiesAtIndex(source, 0, nil) != nil
-        else { throw CocoaError(.fileReadCorruptFile) }
+        try Self.validateImage(data)
         let directory = try validatedAssetURL("assets/image.png").deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return try NoteFileAccess.coordinatedWrite(at: directory, options: .forMerging) { _ in
             if let existing = try duplicate(of: data, ext: ext, in: directory) { return existing }
             return try write(data, ext: ext)
         }
+    }
+
+    static func validateImage(_ data: Data) throws {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let type = CGImageSourceGetType(source), UTType(type as String)?.conforms(to: .image) == true,
+            CGImageSourceCopyPropertiesAtIndex(source, 0, nil) != nil
+        else { throw CocoaError(.fileReadCorruptFile) }
     }
 
     private func duplicate(of data: Data, ext: String, in directory: URL) throws -> String? {

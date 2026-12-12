@@ -41,7 +41,8 @@ Invoking the command again in an open panel keeps its text until a new selection
 **Settings → Translation** holds the Quick Translate shortcut, launcher alias and visibility, the
 default engine, AI fallback, the model and effort, prompt templates and Baidu credentials. The panel
 engine menu switches engines for the current session and retranslates any source already entered.
-The gear and the menu's **Translation Settings…** entry open the native Settings pane.
+The gear menu contains text-size controls and **Translation Settings…**, which opens the native
+Settings pane.
 
 The **Customize prompts** disclosure shows the default system and user templates and lets you edit
 or reset each. The system template asks for fluent, accurate translation of each complete source
@@ -58,15 +59,19 @@ translation as the new source.
 
 ## Interaction
 
-The glass panel opens at 960 × 560 points (minimum 680 × 420). The header shows the engine menu,
-the source app badge when applicable, and controls for text size, expand or restore, Settings, pin
-and close. Source and translation sit side by side from 820 points and stack at narrower widths.
+The glass panel opens at 960 × 560 points (minimum 680 × 420). The header shows the source app
+when available and offers Options, expand or restore, pin and close. The next row groups the engine,
+language direction and Translate controls. Source and translation sit side by side from 820 points
+and stack at narrower widths.
 **Stop** cancels the active request. While AI streams, the translation grows in place, with a
 separate disclosure for thinking when the provider emits it.
 
 - Return or ⌘Return translates. Shift-Return inserts a newline and IME confirmation stays with the editor.
-- ⌥↑ and ⌥↓ browse session history, and ⌘− and ⌘= change the text size of both panes.
-- ⌘⇧C copies the translation and ⌘⇧Return pastes it to the captured app.
+- ⌥↑ and ⌥↓ browse session history. Moving forward from the newest item restores the draft's
+  text, language direction and selection. Editing a history item starts a new draft, and switching
+  engines returns to the draft before translating it. ⌘− and ⌘= change the text size of both panes.
+- The footer shows **Copy Translation** (⌘⇧C) and, when the destination is available,
+  **Paste to [app]** (⌘⇧Return). Both require a complete translation.
 - The source card offers history arrows, clear, read clipboard and copy. The translation card can
   show the source with the translation, and its text view supports normal selection and scrolling.
 - The pin keeps the panel open when it loses focus. Escape dismisses it.
@@ -77,10 +82,12 @@ Baidu sends HTTPS POST requests through a private ephemeral session, with no URL
 credential storage or automatic retries. The signing step hashes the original UTF-8 text with
 Baidu's required MD5 signature before form encoding. A literal plus sign is sent as `%2B`.
 
-`TranslationChunks` groups whole lines into requests of at most 6000 UTF-8 bytes. An overlong line
-splits at a sentence boundary or between grapheme clusters. At most ten chunks go to Baidu,
-1.1 seconds apart. Later chunks use the first response's languages. While chunks arrive, the pane
-shows translated output and the current part. Longer input falls back to Apple.
+`TranslationChunks` prefers line or sentence boundaries within 6000 UTF-8 bytes per chunk. If those
+breaks would need more than ten chunks, it packs between grapheme clusters. Chunking preserves every
+source byte. Whitespace-only chunks stay local, and translation fragments on the same source line join
+without adding a newline. Baidu requests run 1.1 seconds apart and later requests use the resolved
+languages. The pane shows translated output and the current part. Text that cannot fit within
+the limits falls back to Apple before any translation request reaches Baidu.
 
 Apple Translation uses installed language pairs on-device. The panel maps its language codes
 to Apple identifiers, keeping Chinese scripts distinct while accepting equivalent regional spellings.
@@ -90,10 +97,10 @@ Both traditional providers keep paragraph order and blank lines when aligning ou
 ## Verification
 
 `translation-test` covers exact AI prompt rendering, optional placeholders, engine selection and
-fallback rules, Baidu signing, chunking, paragraph alignment, languages and bounded history.
+fallback rules, Baidu signing, lossless bounded chunking, paragraph alignment, languages and history.
 `translation-session-test` runs the shipped coordinator with service doubles. It covers silent
 selection capture, late selection after typing, AI deltas and reasoning, stop, stale requests,
-engine switching and AI → Baidu → Apple fallback.
+engine switching, draft restoration, IME gating and AI → Baidu → Apple fallback.
 
 For live acceptance, use the command with and without selected text, switch engines during a stream,
 and check the panel in light and dark appearances at widths above and below the stacking threshold.

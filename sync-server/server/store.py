@@ -244,11 +244,23 @@ class Store:
         return state
 
     def pomodoro(self):
-        return json.loads(self.db.execute("SELECT state_json FROM pomodoro_state WHERE id=1").fetchone()[0])
+        raw = json.loads(self.db.execute("SELECT state_json FROM pomodoro_state WHERE id=1").fetchone()[0])
+        session = Pomodoro.model_validate(raw).record()
+        if session["revision"] is None:
+            session["revision"] = 0
+        return session
 
     def accept_pomodoro(self, state):
+        current = self.pomodoro()
+        revision = state["revision"]
+        if state == current or (state["mutationID"] and state["mutationID"] == current["mutationID"]):
+            return current
+        if (revision is None and current["mutationID"]) or (revision is not None and revision != current["revision"]):
+            return current
         if state["isRunning"] and self.db.execute("SELECT 1 FROM pomodoro_history WHERE ends_at=?", (state["endsAt"],)).fetchone():
-            return self.pomodoro()
+            return current
+        state.update(revision=current["revision"] + 1, notifiedForEndsAt=current["notifiedForEndsAt"],
+                     completedPhaseKind=current["completedPhaseKind"])
         return self.save_pomodoro(state)
 
     def save_pomodoro(self, state):

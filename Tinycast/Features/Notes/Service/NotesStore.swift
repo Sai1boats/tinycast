@@ -152,8 +152,25 @@ final class NotesStore {
         await retrySave()
     }
 
+    func resolveConflictSaveCopy() async {
+        guard let id = activeID, case .conflict(let disk) = saveState else { return }
+        let revision = sourceRevision
+        let directory = notesDirectory
+        let stem = String(id.rawValue.dropLast(3).prefix(40))
+        let copy = NotesRepository.Incoming(title: String(localized: "\(stem) (conflict copy)"), source: source)
+        do {
+            guard try await importNotes([copy]).count == 1 else { throw CocoaError(.fileWriteInvalidFileName) }
+            guard !Task.isCancelled, activeID == id, directory == notesDirectory,
+                sourceRevision == revision, saveState == .conflict(diskSource: disk)
+            else { return }
+            await resolveConflictLoadDisk()
+        } catch {
+            publish(.operation(.io(fileURL: directory, message: error.localizedDescription)))
+        }
+    }
+
     func resolveConflictLoadDisk() async {
-        guard case .conflict = saveState, let activeID else { return }
+        guard case .conflict(let disk) = saveState, let activeID else { return }
         let revision = sourceRevision
         let repository = repository
         let result = await detached {
@@ -161,7 +178,9 @@ final class NotesStore {
         } recover: {
             repository.fileURL(for: activeID)
         }
-        guard self.activeID == activeID, sourceRevision == revision, case .conflict = saveState else {
+        guard !Task.isCancelled, self.activeID == activeID, sourceRevision == revision,
+            repository.notesDirectory == notesDirectory, saveState == .conflict(diskSource: disk)
+        else {
             return
         }
         switch result {
@@ -217,8 +236,8 @@ final class NotesStore {
     }
 
     /// Writes imported notes as new files and re-lists, leaving the open draft where it was.
-    func importNotes(_ notes: [NotesRepository.Incoming]) async -> Int {
-        guard !notes.isEmpty else { return 0 }
+    func importNotes(_ notes: [NotesRepository.Incoming]) async throws -> [String: String] {
+        guard !notes.isEmpty else { return [:] }
         let repository = repository
         let result = await detached {
             (try repository.importNotes(notes), try repository.list())
@@ -227,12 +246,12 @@ final class NotesStore {
         }
         switch result {
         case .success(let payload):
+            guard repository.notesDirectory == notesDirectory else { return payload.0 }
             summaries = payload.1
-            if payload.0 > 0 { onDidMutate?() }
+            if !payload.0.isEmpty { onDidMutate?() }
             return payload.0
         case .failure(let failure):
-            publish(.operation(failure))
-            return 0
+            throw failure
         }
     }
 

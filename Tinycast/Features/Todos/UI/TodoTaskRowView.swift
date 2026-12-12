@@ -5,7 +5,11 @@ struct TodoTaskRowView: View {
     let item: LocalTodo
     let children: [LocalTodo]
     let isSubtask: Bool
+    let expanded: Bool
+    let now: Date
     let editingTitle: FocusState<TodosView.TitleFocus?>.Binding
+
+    let toggleExpansion: () -> Void
 
     @State private var hovered = false
 
@@ -33,9 +37,10 @@ struct TodoTaskRowView: View {
             expandButtonSlot
             checkboxButton
             mainContent
-            if hovered {
-                hoverActions
-            }
+            hoverActions
+                .opacity(hovered || isSelected ? 1 : 0)
+                .allowsHitTesting(hovered || isSelected)
+                .accessibilityHidden(!hovered && !isSelected)
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.md)
@@ -45,8 +50,12 @@ struct TodoTaskRowView: View {
         .contentShape(Rectangle())
         .opacity(item.isCompleted ? 0.60 : 1)
         .onHover { hovered = $0 }
+        .onTapGesture(count: 2) {
+            coordinator.showInspector(for: item.id)
+        }
         .onTapGesture {
-            coordinator.selectedID = item.id
+            coordinator.selectTask(item.id)
+            editingTitle.wrappedValue = .list
         }
         .contextMenu { rowContextMenu }
     }
@@ -62,14 +71,9 @@ struct TodoTaskRowView: View {
             if children.isEmpty {
                 Color.clear.frame(width: 14, height: 18)
             } else {
-                Button {
-                    if !coordinator.expanded.insert(item.id).inserted {
-                        coordinator.expanded.remove(item.id)
-                    }
-                } label: {
+                Button(action: toggleExpansion) {
                     Image(
-                        systemName: coordinator.expanded.contains(item.id)
-                            ? "chevron.down" : "chevron.right"
+                        systemName: expanded ? "chevron.down" : "chevron.right"
                     )
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Theme.Colors.textTertiary)
@@ -121,14 +125,6 @@ struct TodoTaskRowView: View {
                     .foregroundStyle(
                         item.isCompleted ? Theme.Colors.textTertiary : Theme.Colors.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if isActiveFocus, let snap = focusSnapshot {
-                    Text(verbatim: snap.remainingText)
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Theme.Colors.brand)
-                        .padding(.horizontal, Theme.Spacing.sm)
-                        .padding(.vertical, Theme.Spacing.xxs)
-                        .background(Theme.Colors.controlSurface, in: Capsule())
-                }
             }
             if hasMetadata {
                 metadataRow
@@ -137,7 +133,7 @@ struct TodoTaskRowView: View {
     }
 
     private var hasMetadata: Bool {
-        let hasReminder = !item.isCompleted && item.reminder != nil
+        let hasReminder = !item.isCompleted && (item.reminder != nil || item.plannedDay != nil)
         let hasPomos = !isSubtask
             && (item.effectiveEstimatedPomodoros > 0 || item.effectiveCompletedPomodoros > 0)
         let hasHighPriority = !item.isCompleted && item.effectivePriority == .high
@@ -148,8 +144,14 @@ struct TodoTaskRowView: View {
 
     private var metadataRow: some View {
         HStack(spacing: Theme.Spacing.md) {
+            if let planned = coordinator.plannedDate(for: item), !item.isCompleted {
+                Label(planned.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .help("Planned date")
+            }
             if let date = item.reminder, !item.isCompleted {
-                let overdue = TodoListFilter.isOverdueReminder(item, now: .now)
+                let overdue = TodoListFilter.isOverdueReminder(item, now: now)
                 Label(
                     date.formatted(date: .abbreviated, time: .shortened),
                     systemImage: "bell"
@@ -167,7 +169,8 @@ struct TodoTaskRowView: View {
                 let mins = item.effectiveFocusedMinutes
                 HStack(spacing: Theme.Spacing.xxs) {
                     Image(systemName: "timer")
-                    Text(verbatim: mins > 0 ? "\(label) · \(mins)m" : label)
+                    let duration = String(localized: "\(mins) min")
+                    Text(verbatim: mins > 0 ? "\(label) · \(duration)" : label)
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(isActiveFocus ? Theme.Colors.brand : Theme.Colors.textSecondary)
@@ -253,6 +256,19 @@ struct TodoTaskRowView: View {
                 bridge.focusTask(id: item.id, title: item.title)
             }
         }
+        if !item.isCompleted, let reminder = item.reminder {
+            Menu("Snooze Reminder") {
+                ForEach([15, 30, 60], id: \.self) { minutes in
+                    Button("\(minutes) minutes") {
+                        coordinator.snooze(item.id, minutes: minutes)
+                    }
+                }
+                let tomorrow = coordinator.reminderDate(for: .tomorrowMorning, at: now)
+                if tomorrow > reminder {
+                    Button("Tomorrow 09:00") { coordinator.updateTask(item.id, reminder: tomorrow) }
+                }
+            }
+        }
         Button(item.isCompleted ? "Mark incomplete" : "Mark complete") {
             coordinator.toggle(item)
         }
@@ -264,12 +280,14 @@ struct TodoTaskRowView: View {
                 if item.project != nil {
                     Button("Inbox") { coordinator.move(item, to: nil) }
                 }
-                ForEach(coordinator.board.projects.filter { $0 != item.project }, id: \.self) {
-                    name in
+                ForEach(coordinator.board.projects.filter { $0 != item.project }, id: \.self) { name in
                     Button(name) { coordinator.move(item, to: name) }
                 }
             }
             .disabled(coordinator.board.projects.isEmpty)
+        }
+        Button("Task Details") {
+            coordinator.showInspector(for: item.id)
         }
         Button("Edit") {
             coordinator.edit(item)
@@ -286,7 +304,6 @@ struct TodoTaskRowView: View {
             TextField("Task title", text: $coordinator.draft)
                 .focused(editingTitle, equals: .row(item.id))
                 .onSubmit(coordinator.submit)
-                .onExitCommand(perform: coordinator.cancelEditing)
             Toggle("Time reminder", systemImage: "bell", isOn: $coordinator.reminderEnabled)
                 .toggleStyle(.button)
                 .labelStyle(.iconOnly)

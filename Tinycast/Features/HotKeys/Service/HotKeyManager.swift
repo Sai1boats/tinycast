@@ -24,6 +24,7 @@ final class HotKeyManager {
     }
     /// The launcher's own command funnel, so a shortcut and a palette row run the same thing.
     var onRunCommand: ((CommandID) -> Void)?
+    var onRunWorkflow: ((UUID) -> Void)?
     var onRunCustomCommand: ((UUID) -> Void)?
     var onRunSystemAction: ((SystemAction.ID) -> Void)?
     var onRunWindowCommand: ((WindowCommand.ID) -> Void)?
@@ -83,6 +84,7 @@ final class HotKeyManager {
     private let encoder = JSONEncoder()
     private let boundKey = "boundAppBundleIDs"
     private let boundPaneKey = "boundPaneBundleIDs"
+    private let boundWorkflowKey = "boundWorkflowIDs"
     private let boundCustomCommandKey = "boundCustomCommandIDs"
     private let boundQuicklinkKey = "boundQuicklinkIDs"
     private let boundQuickActionKey = "boundQuickActionIDs"
@@ -163,6 +165,14 @@ final class HotKeyManager {
         defaults.stringArray(forKey: boundSnippetKey) ?? []
     }
 
+    func removeWorkflowBindings(keeping live: Set<UUID>) {
+        for id in boundIDs(key: boundWorkflowKey) where !live.contains(id) {
+            let action = HotKeyAction.workflow(id: id)
+            if recordingAction == action { recordingAction = nil }
+            setBinding(nil, for: action)
+        }
+    }
+
     /// A deleted app takes its Settings row with it, so nothing else could ever clear its binding.
     func removeAppBindings(where isUninstalled: (String) -> Bool) {
         for bundleID in boundBundleIDs where isUninstalled(bundleID) {
@@ -215,6 +225,8 @@ final class HotKeyManager {
             index(bundleID, bound: binding != nil, key: boundKey)
         case .settingsPane(let bundleID):
             index(bundleID, bound: binding != nil, key: boundPaneKey)
+        case .workflow(let id):
+            index(id, bound: binding != nil, key: boundWorkflowKey)
         case .customCommand(let id):
             index(id, bound: binding != nil, key: boundCustomCommandKey)
         case .quicklink(let id):
@@ -361,6 +373,7 @@ final class HotKeyManager {
         var actions = HotKeyAction.builtInActions
         actions += boundBundleIDs.map { .app(bundleID: $0) }
         actions += boundPaneBundleIDs.map { .settingsPane(bundleID: $0) }
+        actions += boundIDs(key: boundWorkflowKey).map { .workflow(id: $0) }
         actions += boundCustomCommandIDs.map { .customCommand(id: $0) }
         actions += boundQuicklinkIDs.map { .quicklink(id: $0) }
         actions += boundQuickActionIDs.map { .quickAction(id: $0) }
@@ -386,6 +399,8 @@ final class HotKeyManager {
             return id.name
         case .app(let bundleID), .settingsPane(let bundleID):
             return displayName?(action) ?? bundleID
+        case .workflow:
+            return displayName?(action) ?? String(localized: "Workflows")
         case .customCommand:
             return displayName?(action) ?? String(localized: "Custom Command")
         case .systemAction(let id):
@@ -454,6 +469,7 @@ final class HotKeyManager {
         case .command(let id): onRunCommand?(id)
         case .app(let bundleID): AppLauncher.toggle(bundleID: bundleID)
         case .settingsPane(let bundleID): AppLauncher.openSettingsPane(bundleID: bundleID)
+        case .workflow(let id): onRunWorkflow?(id)
         case .customCommand(let id): onRunCustomCommand?(id)
         case .systemAction(let id): onRunSystemAction?(id)
         case .windowCommand(let id): onRunWindowCommand?(id)

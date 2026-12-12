@@ -40,6 +40,12 @@ enum CommandID: String, CaseIterable, Sendable {
     case createEvent = "command:create-event"
     case copyMeetingLink = "command:copy-meeting-link"
     case openInCalendar = "command:open-in-calendar"
+    case quickTodo = "command:quick-todo"
+    case todayDesk = "command:today"
+    case workflows = "command:workflows"
+    case fileBatch = "command:file-batch"
+    case localTransfer = "command:local-transfer"
+    case portManager = "command:port-manager"
     case localTodos = "command:local-todos"
     case showPomodoro = "command:show-pomodoro"
     case startPomodoro = "command:start-pomodoro"
@@ -110,6 +116,12 @@ enum CommandID: String, CaseIterable, Sendable {
         case .createEvent: return "Create Event"
         case .copyMeetingLink: return "Copy Meeting Link"
         case .openInCalendar: return "Open in Calendar"
+        case .quickTodo: return "Quick Add Task"
+        case .todayDesk: return "Today Dashboard"
+        case .workflows: return "Workflows"
+        case .fileBatch: return "Batch Process Files"
+        case .localTransfer: return "Local Transfer"
+        case .portManager: return "Port Manager"
         case .localTodos: return "Local Todos"
         case .showPomodoro: return "Show Pomodoro"
         case .startPomodoro: return "Start Pomodoro"
@@ -175,7 +187,12 @@ enum CommandID: String, CaseIterable, Sendable {
         case .createEvent: return "calendar.badge.plus"
         case .copyMeetingLink: return "link"
         case .openInCalendar: return "calendar.badge.clock"
-        case .localTodos: return "checklist"
+        case .todayDesk: return "sun.max.fill"
+        case .workflows: return "square.stack.3d.up.fill"
+        case .fileBatch: return "doc.on.doc.fill"
+        case .localTransfer: return "arrow.left.arrow.right.circle.fill"
+        case .portManager: return "network"
+        case .localTodos, .quickTodo: return "checklist"
         case .showPomodoro: return "timer"
         case .startPomodoro: return "play.circle.fill"
         case .showNotes: return "text.page.fill"
@@ -205,6 +222,11 @@ enum CommandID: String, CaseIterable, Sendable {
 
     var searchKeywords: [String] {
         switch self {
+        case .todayDesk: ["今日工作台", "今天", "计划", "daily", "agenda"]
+        case .workflows: ["超级动作", "工作流", "workflow", "automation", "自动化"]
+        case .fileBatch: ["批量处理", "重命名", "图片压缩", "Finder", "rename", "convert"]
+        case .localTransfer: ["快传", "局域网", "手机", "transfer", "wifi", "send"]
+        case .portManager: ["端口", "进程", "ports", "localhost", "tcp", "pid"]
         case .localTodos: ["todo", "task", "checklist", "待办", "任务", "清单"]
         case .showPomodoro, .startPomodoro:
             ["pomodoro", "timer", "focus", "番茄", "专注", "计时", "倒计时"]
@@ -223,7 +245,12 @@ enum CommandID: String, CaseIterable, Sendable {
         switch self {
         case .quickAI, .aiChat: return .purple
         case .quickTranslate: return .mint
-        case .localTodos: return .mint
+        case .todayDesk: return .orange
+        case .workflows: return .purple
+        case .fileBatch: return .blue
+        case .localTransfer: return .mint
+        case .portManager: return .cyan
+        case .localTodos, .quickTodo: return .mint
         case .showPomodoro, .startPomodoro: return .red
         case .qrCode, .jsonTools, .timestampConverter, .currencyConverter, .urlCodec, .base64,
             .uuidGenerator, .hashGenerator, .jwtViewer, .textDiff, .openInJWTViewer, .openInJSONTools:
@@ -294,7 +321,8 @@ enum CommandID: String, CaseIterable, Sendable {
 
     /// Query-driven: the typed text is their input, so they are built where offered, never listed.
     var isQueryDriven: Bool {
-        self == .openInBrowser || self == .runShellCommand || self == .openInJWTViewer || self == .openInJSONTools
+        self == .openInBrowser || self == .runShellCommand || self == .quickTodo
+            || self == .openInJWTViewer || self == .openInJSONTools
     }
 
     /// A chord carries no query, and none should be able to terminate the app outright.

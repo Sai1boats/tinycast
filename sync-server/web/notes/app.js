@@ -6,6 +6,7 @@ import {loadImages, render} from "./markdown.js";
 
 const source = $("#source"), preview = $("#preview"), search = $("#search");
 let collection = {}, name = localStorage.getItem("note") || "", liveText = "", liveSha = "", displayed = "", rendering = "";
+let requestedNote = new URL(location.href).searchParams.get("note");
 let livePreview = false;
 let filter = "全部", raw = false, expanded = true, stat = 0, writes = Promise.resolve(), writing = 0;
 let outlineOpen = localStorage.getItem("outline") === "open";
@@ -54,6 +55,12 @@ function list() {
 }
 function update(next) {
   collection = next;
+  if (requestedNote && Object.hasOwn(next,requestedNote)) {
+    name = requestedNote;
+    localStorage.setItem("note",name);
+    document.body.classList.add("editing");
+    requestedNote = null;
+  }
   if (!current()) name = Object.keys(next)[0] || "";
   if (displayed !== name || (!writing && current()?.content !== liveText)) {
     displayed = name; liveText = current()?.content ?? ""; liveSha = current()?.sha256 ?? ""; rendering = "";

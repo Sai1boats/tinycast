@@ -46,7 +46,6 @@ enum BaiduTranslation {
     static func decode(_ data: Data, original: String) throws -> TranslationResult {
         struct Response: Decodable {
             struct Segment: Decodable {
-                let src: String?
                 let dst: String
             }
             let from: String?
@@ -74,8 +73,15 @@ enum BaiduTranslation {
             let target = response.to, target != "auto", !target.isEmpty,
             let segments = response.segments, !segments.isEmpty
         else { throw Failure.malformed }
-        let paragraphs = TranslationResult.paragraphs(
-            original: original, translations: segments.map { ($0.src ?? "", $0.dst) })
+        let lines = TranslationResult.lines(in: original)
+        let filledCount = lines.count { !$0.isBlank }
+        let translated = segments.map(\.dst)
+        guard filledCount == translated.count || filledCount == 1 else { throw Failure.malformed }
+        var remaining = (filledCount == 1 ? [translated.joined()] : translated)[...]
+        let paragraphs = lines.map { line in
+            TranslationResult.Paragraph(
+                source: line.content, text: line.isBlank ? "" : remaining.popFirst() ?? "", lineEnding: line.ending)
+        }
         return TranslationResult(
             original: original, paragraphs: paragraphs, source: source, target: target, provider: .baidu)
     }

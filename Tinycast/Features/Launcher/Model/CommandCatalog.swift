@@ -1,6 +1,18 @@
 import Foundation
 
 enum CommandCatalog {
+    enum UtilityAction: Equatable {
+        case convertTimestamp, decodeURL, editURL, decodeBase64
+
+        var destination: (tool: UtilityTool, command: CommandID) {
+            switch self {
+            case .convertTimestamp: (.timestamp, .timestampConverter)
+            case .decodeURL, .editURL: (.urlCodec, .urlCodec)
+            case .decodeBase64: (.base64, .base64)
+            }
+        }
+    }
+
     /// Sorted by name for the `AppIndex` invariant; the URL is a placeholder.
     nonisolated static let all: [AppEntry] =
         CommandID.allCases
@@ -39,6 +51,18 @@ enum CommandCatalog {
         if UtilityInputDetector.isJWT(value) { return makeEntry(.openInJWTViewer, subtitle: "JWT") }
         if UtilityInputDetector.isJSON(value) { return makeEntry(.openInJSONTools, subtitle: "JSON") }
         return nil
+    }
+
+    static func optionalUtilityAction(for query: String) -> UtilityAction? {
+        let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.utf8.count <= utilityQueryLimit else { return nil }
+        if case .web = QuicklinkDestination.detect(value) { return .editURL }
+        return switch UtilityInputDetector.tool(for: value, limit: utilityQueryLimit) {
+        case .timestamp: .convertTimestamp
+        case .urlCodec: .decodeURL
+        case .base64: .decodeBase64
+        default: nil
+        }
     }
 
     /// Root search re-parses on every keystroke, so it recognises less than a pasted window does.

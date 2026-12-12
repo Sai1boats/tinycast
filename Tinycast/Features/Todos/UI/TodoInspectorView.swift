@@ -2,67 +2,34 @@ import SwiftUI
 
 struct TodoInspectorView: View {
     @Environment(TodosCoordinator.self) private var coordinator
-    @State private var titleDraft = ""
-    @State private var notesDraft = ""
-    @State private var newSubtaskDraft = ""
-    @State private var customReminderDate = Date.now.addingTimeInterval(3600)
-
-    private var selectedItem: LocalTodo? {
-        guard let id = coordinator.selectedID else { return nil }
-        return coordinator.items.first { $0.id == id }
-    }
+    let item: LocalTodo
+    let subtasks: [LocalTodo]
+    let now: Date
+    let editingTitle: FocusState<TodosView.TitleFocus?>.Binding
+    @State private var customReminderDate: Date?
 
     var body: some View {
-        Group {
-            if let item = selectedItem {
-                inspectorContent(for: item)
-            } else {
-                emptyInspector
-            }
-        }
-        .frame(width: Theme.Size.todoInspector)
-        .frame(maxHeight: .infinity)
-        .background(Theme.Colors.cardFill)
-        .onChange(of: coordinator.selectedID, initial: true) { _, _ in
-            syncDrafts()
-        }
-        .onChange(of: selectedItem) { _, _ in
-            syncDrafts()
-        }
-        .onChange(of: titleDraft) { updateDraftStatus() }
-        .onChange(of: notesDraft) { updateDraftStatus() }
-        .onDisappear { coordinator.inspectorDraftID = nil }
-    }
-
-    private var emptyInspector: some View {
-        VStack(spacing: Theme.Spacing.md) {
-            Image(systemName: "sidebar.right")
-                .font(.title2)
-                .foregroundStyle(Theme.Colors.textTertiary)
-            Text("No task selected")
-                .font(.callout.weight(.medium))
-                .foregroundStyle(Theme.Colors.textSecondary)
-            Text("Select a task to edit notes, priority, pomodoro estimates, or reminders.")
-                .font(.caption)
-                .foregroundStyle(Theme.Colors.textTertiary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(Theme.Spacing.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        inspectorContent(for: item)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.Colors.cardFill)
     }
 
     private func inspectorContent(for item: LocalTodo) -> some View {
         let isRoot = item.parentID == nil
-        let subtasks = isRoot ? coordinator.items.filter { $0.parentID == item.id } : []
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                     headerSection(item, isRoot: isRoot)
-                    if isRoot, let bridge = coordinator.focusBridge, bridge.snapshot.isEnabled {
-                        pomodoroCard(item, bridge: bridge)
+                    if isRoot, coordinator.focusBridge?.snapshot.isEnabled == true {
+                        pomodoroCard(item)
                     }
                     notesSection(item)
+                    if let filename = LocalTodo.noteFilename(item.sourceNote), let open = coordinator.openSourceNote {
+                        Button("Open Source Note", systemImage: "arrow.up.right.square") { open(filename) }
+                            .buttonStyle(.borderless)
+                    }
                     prioritySection(item)
+                    planSection(item)
                     reminderSection(item)
                     if isRoot {
                         projectSection(item)
@@ -73,9 +40,7 @@ struct TodoInspectorView: View {
             }
             Divider()
             HStack {
-                Text("Saved locally")
-                    .font(.caption)
-                    .foregroundStyle(Theme.Colors.textTertiary)
+                saveStatus(for: item.id)
                 Spacer()
                 Button("Delete", systemImage: "trash", role: .destructive) {
                     coordinator.delete(item)
@@ -112,23 +77,20 @@ struct TodoInspectorView: View {
                 .buttonStyle(.plain)
             }
 
-            TextField("Task title", text: $titleDraft, axis: .vertical)
+            TextField(
+                "Task title",
+                text: Binding(
+                    get: { coordinator.title(for: item.id) },
+                    set: { coordinator.stageText(item.id, title: $0) }))
                 .textFieldStyle(.plain)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.Colors.textPrimary)
-                .onSubmit { commitTitle(for: item) }
-                .onChange(of: titleDraft) { _, newValue in
-                    if newValue.contains("\n") {
-                        titleDraft = newValue.replacingOccurrences(of: "\n", with: " ")
-                        commitTitle(for: item)
-                    }
-                }
+                .focused(editingTitle, equals: .inspectorTitle)
+                .onSubmit { coordinator.saveTextDraft(item.id) }
         }
     }
 
-    private func pomodoroCard(_ item: LocalTodo, bridge: TodoFocusBridge) -> some View {
-        let snap = bridge.snapshot
-        let isFocused = snap.activeTaskID == item.id && snap.phaseKind == .focus && !snap.isIdle
+    private func pomodoroCard(_ item: LocalTodo) -> some View {
         let est = item.effectiveEstimatedPomodoros
         let done = item.effectiveCompletedPomodoros
         return VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -137,7 +99,8 @@ struct TodoInspectorView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.Colors.textSecondary)
                 Spacer()
-                Text(verbatim: "\(done) done · \(item.effectiveFocusedMinutes)m")
+                let duration = String(localized: "\(item.effectiveFocusedMinutes) min")
+                Text(verbatim: "\(String(localized: "Completed")) \(done) · \(duration)")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(Theme.Colors.textTertiary)
             }
@@ -149,7 +112,7 @@ struct TodoInspectorView: View {
                 Spacer()
                 HStack(spacing: Theme.Spacing.md) {
                     Button {
-                        coordinator.updateTask(item.id, estimatedPomodoros: max(0, est - 1))
+                        coordinator.adjustEstimate(item.id, by: -1)
                     } label: {
                         Image(systemName: "minus")
                             .font(.caption2.weight(.bold))
@@ -165,7 +128,7 @@ struct TodoInspectorView: View {
                         .frame(minWidth: 16)
 
                     Button {
-                        coordinator.updateTask(item.id, estimatedPomodoros: min(8, est + 1))
+                        coordinator.adjustEstimate(item.id, by: 1)
                     } label: {
                         Image(systemName: "plus")
                             .font(.caption2.weight(.bold))
@@ -178,34 +141,6 @@ struct TodoInspectorView: View {
                 }
             }
 
-            Button {
-                if isFocused {
-                    bridge.toggleRunning()
-                } else {
-                    bridge.focusTask(id: item.id, title: item.title)
-                }
-            } label: {
-                HStack(spacing: Theme.Spacing.sm) {
-                    Image(systemName: isFocused && snap.isRunning ? "pause.fill" : "play.fill")
-                        .font(.caption2)
-                    Text(
-                        isFocused
-                            ? (snap.isRunning ? "Focusing · Pause" : "Paused · Resume")
-                            : "Focus This Task"
-                    )
-                    .font(.caption.weight(.semibold))
-                }
-                .foregroundStyle(
-                    isFocused ? Theme.Colors.brand : Theme.Colors.composerSendInk)
-                .frame(maxWidth: .infinity)
-                .frame(height: 30)
-                .background(
-                    isFocused ? Theme.Colors.controlHover : Theme.Colors.composerSend,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.barControl, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(item.isCompleted)
-            .opacity(item.isCompleted ? 0.45 : 1)
         }
         .padding(Theme.Spacing.lg)
         .background(
@@ -219,20 +154,12 @@ struct TodoInspectorView: View {
 
     private func notesSection(_ item: LocalTodo) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack {
-                Text("Notes")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.Colors.textTertiary)
-                Spacer()
-                if notesDraft != (item.notes ?? "") {
-                    Button("Save") {
-                        coordinator.updateTask(item.id, notes: notesDraft)
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.caption.weight(.medium))
-                }
-            }
-            TextEditor(text: $notesDraft)
+            Text("Notes")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Theme.Colors.textTertiary)
+            TextEditor(text: Binding(
+                get: { coordinator.notes(for: item.id) },
+                set: { coordinator.stageText(item.id, notes: $0) }))
                 .font(.callout)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .scrollContentBackground(.hidden)
@@ -245,13 +172,51 @@ struct TodoInspectorView: View {
                     RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                         .strokeBorder(Theme.Colors.cardStroke, lineWidth: Theme.Size.hairline)
                 }
-                .onChange(of: notesDraft) { _, _ in
-                    // Keep commit explicit on Save or selection switch to avoid spamming disk writes.
-                }
+                .focused(editingTitle, equals: .inspectorNotes)
         }
-        .onDisappear {
-            if notesDraft != (item.notes ?? "") {
-                coordinator.updateTask(item.id, notes: notesDraft)
+    }
+
+    private func saveStatus(for id: UUID) -> some View {
+        let status = coordinator.saveState(for: id)
+        return HStack(spacing: Theme.Spacing.sm) {
+            switch status {
+            case .saved: Text("Saved locally")
+            case .unsaved: Text("Unsaved changes")
+            case .saving: Text("Saving…")
+            case .failed: Text("Couldn’t save")
+            }
+            if coordinator.canSaveInspector(id) {
+                Button(status == .failed ? "Retry" : "Save") { coordinator.saveInspector(id) }
+                    .buttonStyle(.borderless)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(status == .failed ? Theme.Colors.destructive : Theme.Colors.textTertiary)
+    }
+
+    private func planSection(_ item: LocalTodo) -> some View {
+        HStack {
+            Text("Planned date")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Theme.Colors.textTertiary)
+            Spacer()
+            DatePicker(
+                "Planned date",
+                selection: Binding(
+                    get: { coordinator.plannedDate(for: item) ?? now },
+                    set: { coordinator.updatePlannedDay(item.id, date: $0) }),
+                displayedComponents: .date
+            )
+            .labelsHidden()
+            .datePickerStyle(.compact)
+            if item.plannedDay == nil {
+                Button("Apply") { coordinator.updatePlannedDay(item.id, date: now) }
+                    .buttonStyle(.borderless)
+                    .font(.caption.weight(.medium))
+            } else {
+                Button("Clear") { coordinator.updatePlannedDay(item.id, date: nil) }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
             }
         }
     }
@@ -290,7 +255,7 @@ struct TodoInspectorView: View {
                     .foregroundStyle(Theme.Colors.textTertiary)
                 Spacer()
                 if let date = item.reminder {
-                    let overdue = TodoListFilter.isOverdueReminder(item, now: .now)
+                    let overdue = TodoListFilter.isOverdueReminder(item, now: now)
                     Text(date.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption)
                         .foregroundStyle(overdue ? Theme.Colors.destructive : Theme.Colors.brand)
@@ -306,11 +271,11 @@ struct TodoInspectorView: View {
                 spacing: Theme.Spacing.sm
             ) {
                 ForEach(TodoReminderPreset.allCases, id: \.self) { preset in
+                    let date = coordinator.reminderDate(for: preset, at: now)
                     Button {
-                        let date = preset.date(from: .now, calendar: .current)
                         coordinator.updateTask(item.id, reminder: .some(date))
                     } label: {
-                        Text(verbatim: preset.title)
+                        Text(verbatim: preset.title(isToday: coordinator.isToday(date, relativeTo: now)))
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -324,16 +289,17 @@ struct TodoInspectorView: View {
                 }
             }
 
+            let customDate = customReminderDate ?? item.reminder ?? now.addingTimeInterval(3600)
             HStack {
                 DatePicker(
                     "Custom reminder",
-                    selection: $customReminderDate,
+                    selection: Binding(get: { customDate }, set: { customReminderDate = $0 }),
                     displayedComponents: [.date, .hourAndMinute]
                 )
                 .labelsHidden()
                 .datePickerStyle(.compact)
                 Button("Apply") {
-                    coordinator.updateTask(item.id, reminder: .some(customReminderDate))
+                    coordinator.updateTask(item.id, reminder: .some(customDate))
                 }
                 .buttonStyle(.borderless)
                 .font(.caption.weight(.medium))
@@ -413,44 +379,16 @@ struct TodoInspectorView: View {
                 Image(systemName: "plus")
                     .font(.caption)
                     .foregroundStyle(Theme.Colors.textTertiary)
-                TextField("Add subtask…", text: $newSubtaskDraft)
+                TextField(
+                    "Add subtask…",
+                    text: Binding(
+                        get: { coordinator.subtaskDraft(for: item.id) },
+                        set: { coordinator.setSubtaskDraft(item.id, title: $0) }))
                     .textFieldStyle(.plain)
                     .font(.callout)
-                    .onSubmit {
-                        let trimmed = newSubtaskDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !trimmed.isEmpty else { return }
-                        coordinator.startInlineSubtask(for: item)
-                        coordinator.inlineSubtaskDraft = trimmed
-                        coordinator.submitInlineSubtask()
-                        coordinator.cancelInlineSubtask()
-                        newSubtaskDraft = ""
-                    }
+                    .focused(editingTitle, equals: .inspectorSubtask)
+                    .onSubmit { coordinator.submitSubtask(for: item.id) }
             }
         }
-    }
-
-    private func updateDraftStatus() {
-        guard let item = selectedItem else { coordinator.inspectorDraftID = nil; return }
-        coordinator.inspectorDraftID = titleDraft != item.title || notesDraft != (item.notes ?? "") ? item.id : nil
-    }
-
-    private func syncDrafts() {
-        if let item = selectedItem {
-            titleDraft = item.title
-            notesDraft = item.notes ?? ""
-            customReminderDate = item.reminder ?? Date.now.addingTimeInterval(3600)
-        } else {
-            titleDraft = ""
-            notesDraft = ""
-        }
-    }
-
-    private func commitTitle(for item: LocalTodo) {
-        let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != item.title else {
-            titleDraft = item.title
-            return
-        }
-        coordinator.updateTask(item.id, title: trimmed)
     }
 }

@@ -25,10 +25,11 @@ struct BackupArchiveTest {
         return url
     }
 
-    static func main() {
+    static func main() async throws {
         let root = scratch()
         defer { try? FileManager.default.removeItem(at: root) }
 
+        try await notesAndTodos(in: root)
         roundTrip(in: root)
         clipboardLines(in: root)
         noAbsolutePathsEscape(in: root)
@@ -41,6 +42,69 @@ struct BackupArchiveTest {
 
         print(failures == 0 ? "\nALL PASSED" : "\n\(failures) FAILED")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func notesAndTodos(in root: URL) async throws {
+        let manager = FileManager.default
+        let source = root.appending(path: "input")
+        let assets = source.appending(path: "assets")
+        let bundle = BackupBundle(root: root.appending(path: "stage"))
+        try bundle.prepare([.notes, .todos])
+        try manager.createDirectory(at: assets, withIntermediateDirectories: true)
+        let image = Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQTK4AAAGlAP0+0IVNAAAAAElFTkSuQmCC")!
+        for name in ["a.png", "b.png", "unused.png"] { try image.write(to: assets.appending(path: name)) }
+        try manager.createSymbolicLink(
+            at: assets.appending(path: "link.png"), withDestinationURL: assets.appending(path: "unused.png"))
+        let original = """
+            ![A](assets/a.png) ![B](assets/b.png) ![C](assets/gone.png) ![D](assets/link.png)
+            `![literal](assets/a.png)`
+            """
+        try original.write(to: source.appending(path: "One.md"), atomically: true, encoding: .utf8)
+        try "![A](assets/a.png)".write(to: source.appending(path: "Two.MD"), atomically: true, encoding: .utf8)
+        var notes = BackupNotes(from: source, to: bundle.notesDirectory)
+        let count = try notes.export()
+        check("missing and symlinked images are counted", count == 2 && notes.missing == 2)
+        let item = LocalTodo(
+            id: UUID(), title: "Test", isCompleted: false, project: nil, parentID: nil,
+            reminder: Date(timeIntervalSince1970: 12345.321), plannedDay: "2026-12-15", sourceNote: "One.md", notes: "Draft")
+        let board = TodoBoard(items: [item])
+        try bundle.writeTodos(board)
+        try bundle.writeManifest(.init(
+            appVersion: "test", createdAt: Date(), counts: ["notes": count, "todos": board.items.count]))
+        let file = root.appending(path: "notes.tinycast")
+        try BackupArchive.seal(directory: bundle.root, into: file)
+        try manager.removeItem(at: source)
+        let opened = BackupBundle(root: root.appending(path: "unpacked"))
+        try BackupArchive.open(file: file, into: opened.root)
+        let restored = try await opened.readTodos()
+        let manifest = try opened.readManifest()
+        check("optional tasks survive a sealed backup", restored == board && manifest.count(.todos) == 1)
+        let copies = try manager.contentsOfDirectory(atPath: opened.notesDirectory.appending(path: "assets").path)
+        check("shared bytes are copied once and unused images stay out", copies == ["a.png"])
+        let destination = root.appending(path: "destination")
+        let local = destination.appending(path: "assets/a.png")
+        try manager.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let previous = Data("existing".utf8)
+        try previous.write(to: local)
+        let imported = try await BackupNotes.restore(from: opened, to: destination)
+        let repeated = try await BackupNotes.restore(from: opened, to: destination)
+        let existing = try Data(contentsOf: local)
+        check("repeated imports keep existing files", imported.notes == repeated.notes && existing == previous)
+        check("imports report missing files", imported.notes.count == 2 && imported.missing == 2)
+        let repository = NotesRepository(notesDirectory: destination)
+        try "Prior note".write(to: destination.appending(path: "One.md"), atomically: true, encoding: .utf8)
+        let names = try repository.importNotes(imported.notes)
+        let linked = try await opened.readTodos(noteNames: names)
+        let linkedID = NoteID(rawValue: linked.items[0].sourceNote ?? "")
+        let linkedNote = try repository.load(linkedID)
+        check("a task links to the imported copy after a name collision",
+              linkedID.rawValue != "One.md" && linkedNote.source == imported.notes[0].source)
+        let text = imported.notes[0].source
+        let links = NoteAssetLinks.assetPaths(in: text).subtracting(["assets/gone.png", "assets/link.png"])
+        let data = try Data(contentsOf: destination.appending(path: links.first ?? ""))
+        check("the real links use the restored bytes", links.count == 1 && data == image)
+        check("a literal image reference is untouched", text.contains("`![literal](assets/a.png)`"))
     }
 
     // MARK: - Round trip

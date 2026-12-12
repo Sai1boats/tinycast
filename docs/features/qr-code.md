@@ -26,8 +26,9 @@ and supports the ordinary command aliases, visibility and global hotkeys in Sett
 
 Type a URL or text and press Return (or use the **Generate QR Code** footer button). The new entry
 appears first and its QR code fills the right pane. Up/Down and clicking browse history.
-**Copy Image** and **Save Image…** are available below the preview and in the Actions menu.
-Command-Return copies the selected image. Control-X or **Delete Entry** removes one history item.
+**Copy Preview** and **Save Image…** are available below the preview and in the Actions menu.
+When the field differs from the selection, the preview identifies itself as history and shows
+how to generate the new code. Command-Return copies the selected image. Control-X or **Delete Entry** removes one history item.
 Double-clicking a history row copies its image. Export uses a native save panel and writes PNG.
 
 `qr-code-test` decodes generated images with Vision, including Unicode and maximum-length text,

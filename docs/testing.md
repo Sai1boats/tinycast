@@ -25,6 +25,19 @@ the task.
 
 ## The harnesses
 
+Finder menu dispatch, safe file transfers, Office documents, duplicate previews and date preservation
+have separate `finder-menu-test`, `finder-files-test` and `finder-inspect-test` harnesses. Exercise the
+[installed context menu](features/finder-menu.md#checks) with temporary files and inspect the settings
+pane, file tools and transfer selection in both appearances.
+
+The dashboard, workflows, Finder service, local transfer listener and local TCP list use
+`today-test`, `workflows-test`, `file-batch-test`, `local-transfer-test` and `ports-test`.
+Check each native panel in both appearances at its opening and minimum sizes. For Finder,
+select two disposable files in Finder and use Services → Batch Process Files with Tinycast.
+Check the preview before applying changes. For Local Transfer, use a trusted network, verify
+explicit upload and download, then close the panel and check that the link stops working.
+
+
 ```sh
 ./Scripts/run-tests.sh              # all of them
 ./Scripts/run-tests.sh calc-test    # just one, while iterating
@@ -58,6 +71,11 @@ runtime fixture suite runs both as well.
 
 `ext-test` exercises `SharedArrayBuffer` allocation at command load and finite waits in JavaScriptCore
 through the shipped synchronous host bridge.
+
+The full suite, index build and Node-dependent harnesses first run `node --version`. A missing
+or broken executable fails before dispatch. Pure Swift harnesses still run independently. Worker
+diagnostics stay in the harness log, including shell signal messages. `./Tests/test-runner.sh`
+uses a disposable compiler fixture to check that a crashed test counts once.
 
 The suite runs four harnesses at a time by default to reduce CPU usage. `TINYCAST_TEST_JOBS` overrides
 that limit; `TINYCAST_TEST_JOBS=1` runs one at a time. Each result is numbered
@@ -196,6 +214,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `apple-shortcut-test` | all of `AppleShortcuts/Model/` — the `shortcuts list` parser and entry ids |
 | `snippets-test` | all of `Snippets/Model/` and `Snippets/Service/`, plus editor drafts, placeholder selection and `Platform/HealthTicker.swift` |
 | `remote-sync-test` | Endpoint and certificate policy, Markdown and task merges, revision and date encodings, SSE framing, and optional disposable Stage 1 integration |
+| `todo-quick-entry-test` | Task prefixes, explicit dates and reminders, year boundaries, project matching and unrelated queries |
 | `local-todos-test` | Task projects, subtasks, reminder lifecycle, flat-list upgrades, failed saves and corrupt files |
 | `notes-test` | all of `Notes/Model/` and `Notes/Service/`, including the Markdown parser, edit plans and reveal policy, plus the real fuzzy matcher and signposts |
 | `notes-editor-test` | the Notes editor, rendered and literal, with real TextKit 2 and AppKit editing objects: styling, reveal, layout fragments, keys, chords, checkboxes and links |
@@ -214,7 +233,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `settings-file-test` | `Settings/Model/` and `Settings/Service/` — key paths, value tokens, the printer and parser, and the repository's import, replace, save, reload and symlink handling on a scratch folder |
 | `window-file-test` | `WindowManagement/Model/WindowManagementFileFormat.swift` — command shortcuts, custom sizes, layouts and rooms as settings.json spells them, hand edits and bad records |
 | `launcher-settings-file-test` | Launcher settings application — invalid records, partial edits, deferred bundles, shortcut moves and records outside search scopes; isolated preferences and in-memory scan/Carbon effects |
-| `backup-archive-test` | all of `Backup/Model/`, plus `Backup/Service/BackupStaging.swift` |
+| `backup-archive-test` | Archive, bundle layout and staging, note attachment deduplication and collisions, task board round trips |
 | `support-test` | `Support/Model/` — when the support reminder comes due, and a clock moved backwards |
 | `ai-provider-test` | `AI/Model/` and `AISettingsStore` — instruction composition, provider requests and streams, route settings, protocol framing, CLI launch encodings and queued Codex writes across cancellation, timeout and Stop |
 | `plan-usage-test` | Claude and Codex limit parsing, alerts, pinning and ordering of overlapping reads |

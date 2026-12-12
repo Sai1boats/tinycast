@@ -2,7 +2,7 @@ import Foundation
 
 enum SettingsTab: CaseIterable, Identifiable {
     case general, applications, systemSettings, systemActions, commands, quicklinks, appleShortcuts,
-        fallbacks, clipboard, snippets, fileSearch, windowManagement, navigation, notes,
+        fallbacks, clipboard, snippets, fileSearch, finderMenu, windowManagement, navigation, notes,
         pomodoro, calendar, emoji, dictation, ai, quickActions, translation, extensions, permissions, backup,
         about
     /// The case, never an index: a selectable `List` flattens section and row IDs together.
@@ -24,6 +24,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .quickActions: return "Quick Actions"
         case .translation: return "Translation"
         case .dictation: return "Dictation"
+        case .finderMenu: return "Finder Menu"
         case .fileSearch: return "File Search"
         case .notes: return "Notes"
         case .pomodoro: return "Pomodoro"
@@ -54,6 +55,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .quickActions: return "wand.and.sparkles"
         case .translation: return "translate"
         case .dictation: return "waveform"
+        case .finderMenu: return "menubar.rectangle"
         case .fileSearch: return "doc.text.magnifyingglass"
         case .notes: return "text.page.fill"
         case .pomodoro: return "timer"
@@ -74,7 +76,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         switch self {
         case .general, .systemSettings, .fallbacks, .about: return .gray
         case .commands, .navigation: return .graphite
-        case .permissions, .quicklinks, .fileSearch: return .blue
+        case .permissions, .quicklinks, .finderMenu, .fileSearch: return .blue
         case .applications, .backup: return .cyan
         case .windowManagement, .translation: return .mint
         case .extensions: return .green
@@ -117,7 +119,7 @@ enum SettingsSection: CaseIterable, Identifiable {
         case .features:
             // Everyday tools first; AI and extensions are opt-in extras.
             return [
-                .clipboard, .snippets, .fileSearch, .windowManagement, .navigation, .notes,
+                .clipboard, .snippets, .fileSearch, .finderMenu, .windowManagement, .navigation, .notes,
                 .pomodoro, .calendar, .emoji, .dictation, .ai, .quickActions, .translation, .extensions
             ]
         case .advanced: return [.backup, .about]

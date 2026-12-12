@@ -7,6 +7,21 @@ final class TranslationPanelController: NSObject, NSWindowDelegate {
     private weak var coordinator: TranslationCoordinator?
     private var collapsedFrame: NSRect?
 
+    private var sourceEditor: TranslationTextEditor.Editor? {
+        panel?.initialFirstResponder as? TranslationTextEditor.Editor
+    }
+
+    var sourceSelection: NSRange {
+        sourceEditor?.selectedRange() ?? NSRange(location: 0, length: 0)
+    }
+
+    func presentSource(_ text: String, selection: NSRange) {
+        guard let sourceEditor else { return }
+        if sourceEditor.string != text { sourceEditor.string = text }
+        sourceEditor.setSelectedRange(selection)
+        sourceEditor.scrollRangeToVisible(selection)
+    }
+
     func show(_ coordinator: TranslationCoordinator) {
         if let panel { panel.makeKeyAndOrderFront(nil); return }
         self.coordinator = coordinator
@@ -31,6 +46,7 @@ final class TranslationPanelController: NSObject, NSWindowDelegate {
         panel.isRestorable = false
         panel.delegate = self
         panel.onEscape = { [weak coordinator] in coordinator?.close() }
+        panel.onTextSize = { [weak coordinator] in coordinator?.adjustTextSize(by: $0) }
         self.panel = panel
         panel.center()
         panel.makeKeyAndOrderFront(nil)
@@ -61,6 +77,8 @@ final class TranslationPanelController: NSObject, NSWindowDelegate {
     }
 
     func dismiss() {
+        sourceEditor?.delegate = nil
+        sourceEditor?.onCompositionChange = nil
         panel?.delegate = nil
         panel?.close()
         panel = nil
@@ -75,8 +93,20 @@ final class TranslationPanelController: NSObject, NSWindowDelegate {
 
     private final class TranslationPanel: NSPanel {
         var onEscape: (() -> Void)?
+        var onTextSize: ((CGFloat) -> Void)?
         override var canBecomeKey: Bool { true }
         override var canBecomeMain: Bool { false }
         override func cancelOperation(_ sender: Any?) { onEscape?() }
+
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            if event.modifierFlags.intersection([.command, .option, .shift, .control]) == .command,
+                let key = event.charactersIgnoringModifiers, key == "-" || key == "="
+            {
+                let step = Theme.Size.translationTextStep
+                onTextSize?(key == "-" ? -step : step)
+                return true
+            }
+            return super.performKeyEquivalent(with: event)
+        }
     }
 }

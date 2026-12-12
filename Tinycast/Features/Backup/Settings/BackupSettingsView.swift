@@ -15,6 +15,8 @@ struct BackupSettingsView: View {
     @State private var exporting = false
     @State private var importingBackup = false
     @State private var backupStatus: Status?
+    @State private var importStatus: Status?
+    @State private var openingID: UUID?
     @State private var backupFile: URL?
     @State private var openedManifest: BackupManifest?
     /// Held between opening the file and applying it, so the extracted tree survives the picker.
@@ -67,11 +69,13 @@ struct BackupSettingsView: View {
 
             Section {
                 LabeledContent {
-                    Button("Choose…") { chooseBackupFile() }
+                    if openingID != nil { ProgressView().controlSize(.small) }
+                    Button("Choose…") { chooseBackupFile() }.disabled(importingBackup)
                 } label: {
                     SettingsRowTitle(.backupImport, "Backup File")
                     Text(backupFileSubtitle)
                 }
+                if let importStatus { statusRow(importStatus) }
                 if let manifest = openedManifest {
                     BackupCategorySelection(
                         selection: $importSelection, available: available(in: manifest))
@@ -187,6 +191,7 @@ struct BackupSettingsView: View {
         guard let name = backupFile?.lastPathComponent else {
             return String(localized: "A .tinycast file exported from Tinycast.")
         }
+        if openingID != nil { return name }
         return openedManifest == nil ? String(localized: "\(name) — couldn't be read") : name
     }
 
@@ -220,15 +225,20 @@ struct BackupSettingsView: View {
         guard let url = BackupActions.chooseBackupFile() else { return }
         discardStagedBackup()
         backupFile = url
-        backupStatus = nil
+        importStatus = nil
+        let id = UUID()
+        openingID = id
         Task {
+            defer { if openingID == id { openingID = nil } }
             do {
                 let (staging, manifest) = try await BackupActions.openBackup(at: url)
+                guard openingID == id else { staging.discard(); return }
                 openedStaging = staging
                 openedManifest = manifest
                 importSelection = manifest.categories
             } catch {
-                backupStatus = .failure(error.localizedDescription)
+                guard openingID == id else { return }
+                importStatus = .failure(error.localizedDescription)
             }
         }
     }
@@ -245,13 +255,17 @@ struct BackupSettingsView: View {
                 categories, from: staging, to: core)
             // Staged files are adopted by the stores during apply, so the tree goes either way.
             discardStagedBackup()
-            backupFile = nil
-            if let summary { backupStatus = .success(BackupActions.summaryText(summary)) }
+            if let summary {
+                let message = BackupActions.summaryText(summary)
+                importStatus = summary.problems.isEmpty ? .success(message) : .failure(message)
+            }
         }
     }
 
     /// The extracted tree can run to gigabytes, so leaving the pane must not strand it.
     private func discardStagedBackup() {
+        openingID = nil
+        backupFile = nil
         openedStaging?.discard()
         openedStaging = nil
         openedManifest = nil

@@ -20,22 +20,10 @@ struct UtilityWindowView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-            HStack(spacing: Theme.Spacing.md) {
-                SymbolImage(name: symbol, size: Theme.Size.utilityGlyph)
-                    .frame(width: Theme.Size.utilityGlyph, height: Theme.Size.utilityGlyph)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                Text(NSLocalizedString(tool.title, comment: "Utility title"))
-                    .font(Theme.Typography.utilityTitle)
-                Spacer()
-                Button { coordinator.close(tool) } label: {
-                    SymbolImage(name: "xmark", size: Theme.Size.utilityCloseGlyph, monochrome: true)
-                }
-                .buttonStyle(UtilityCloseButtonStyle())
-                .help(String(localized: "Close"))
-                .accessibilityLabel(String(localized: "Close"))
-            }
-            .accessibilityIdentifier("utility-title")
+        FocusPanel(
+            title: NSLocalizedString(tool.title, comment: "Utility title"), symbol: symbol,
+            close: { coordinator.close(tool) }
+        ) {
             switch tool {
             case .json: JSONToolView()
             case .timestamp: TimestampToolView()
@@ -44,12 +32,6 @@ struct UtilityWindowView: View {
                 if let developerSession { DeveloperToolView(tool: tool).environment(developerSession) }
             }
         }
-        .padding(Theme.Spacing.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(Theme.Colors.textPrimary)
-        .background(Theme.Colors.utilitySurface)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.utilityWindow, style: .continuous))
-        .ignoresSafeArea()
         .onDisappear { if !tool.isDeveloperTool { coordinator.disappear(tool) } }
     }
 }

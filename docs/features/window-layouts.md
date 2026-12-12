@@ -223,3 +223,9 @@ display.
 `AXWindowAccess`, `AXScreens`, `WindowInventory` and `WindowLayoutRunner` are not compiled into the
 harness and have no automated coverage, exactly as `WindowMover` and `SpaceSwitcher` do not. They need
 the manual sweep in [testing.md](../testing.md#manual-regression-sweep).
+
+## Workflows
+
+An Apply Window Layout step awaits the same single running layout task as the launcher. A superseding
+run cancels the previous one. Disabled, absent or partially applied layouts stop the workflow before
+its next step. Cancellation does not undo windows already placed.

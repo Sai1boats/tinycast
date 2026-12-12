@@ -30,13 +30,25 @@ codesign -d --entitlements - --xml "$APP" > "$ENTITLEMENTS" 2>/dev/null
 
 # The helper is signed by its own embed phase, which is where the runtime flag goes missing.
 HELPER="$APP/Contents/Helpers/Tinycast Dictation.app"
-for BIN in "$APP/Contents/MacOS/$NAME" "$APP/Contents/Helpers/ClipboardTextHelper" "$APP/Contents/Helpers/FileIndexHelper" "$HELPER/Contents/MacOS/Tinycast Dictation"; do
+FINDER="$APP/Contents/PlugIns/FinderMenuExtension.appex"
+for BIN in "$FINDER/Contents/MacOS/FinderMenuExtension" "$APP/Contents/MacOS/$NAME" "$APP/Contents/Helpers/ClipboardTextHelper" "$APP/Contents/Helpers/FileIndexHelper" "$HELPER/Contents/MacOS/Tinycast Dictation"; do
     INFO="$(codesign -dv --verbose=2 "$BIN" 2>&1)"
     [[ "$INFO" =~ flags=0x[0-9a-f]+\([^\)]*runtime ]] ||
         fail "${BIN##*/}: hardened runtime not enabled"
 done
 
 APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+FINDER_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$FINDER/Contents/Info.plist")"
+[ "$FINDER_ID" = "$APP_ID.finder" ] || fail "Finder extension has an incorrect bundle identifier"
+GROUP="$(/usr/libexec/PlistBuddy -c 'Print :FinderGroup' "$APP/Contents/Info.plist")"
+[ "$GROUP" = "$(/usr/libexec/PlistBuddy -c 'Print :FinderGroup' "$FINDER/Contents/Info.plist")" ] ||
+    fail "Finder extension and app have different groups"
+for BUNDLE in "$APP" "$FINDER"; do
+    codesign -d --entitlements - --xml "$BUNDLE" 2>/dev/null |
+        /usr/bin/plutil -extract 'com\.apple\.security\.application-groups.0' raw - 2>/dev/null | grep -Fxq "$GROUP" ||
+        fail "Finder group missing from the signature for ${BUNDLE##*/}"
+done
+
 HELPER_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$HELPER/Contents/Info.plist")"
 [ "$HELPER_ID" = "$APP_ID.dictation" ] || fail "Dictation helper has an incorrect bundle identifier"
 HELPER_SIGNATURE="$(codesign -dv "$HELPER" 2>&1)"

@@ -45,8 +45,8 @@ struct JWTToolView: View {
         } operations: {
             Button("Inspect JWT") { coordinator.inspectJWT() }
                 .keyboardShortcut(.return, modifiers: .command)
-            Button("Read Clipboard") { coordinator.readClipboard(into: session) }
         } actions: {
+            Button("Read Clipboard") { coordinator.readClipboard(into: session) }
             Button("Copy Header") { coordinator.copy(session.jwt?.header ?? "") }
                 .disabled(session.jwt == nil)
             Button("Copy Payload") { coordinator.copy(session.jwt?.payload ?? "") }

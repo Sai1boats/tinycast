@@ -5,6 +5,7 @@ enum BackupCategory: String, CaseIterable, Identifiable, Sendable {
     case clipboard
     case snippets
     case notes
+    case todos
     case learning
 
     var id: Self { self }
@@ -31,6 +32,8 @@ enum BackupCategory: String, CaseIterable, Identifiable, Sendable {
                 label: String(localized: "Snippets"), symbol: "curlybraces", subpath: "snippets")
         case .notes:
             return .init(label: String(localized: "Notes"), symbol: "note.text", subpath: "notes")
+        case .todos:
+            return .init(label: String(localized: "Local Todos"), symbol: "checklist", subpath: "todos")
         case .learning:
             return .init(
                 label: String(localized: "Launcher Learning"), symbol: "chart.line.uptrend.xyaxis",
@@ -45,6 +48,7 @@ enum BackupCategory: String, CaseIterable, Identifiable, Sendable {
         case .clipboard: return String(localized: "\(count) clips")
         case .snippets: return String(localized: "\(count) snippets")
         case .notes: return String(localized: "\(count) notes")
+        case .todos: return String(localized: "\(count) tasks")
         case .learning: return String(localized: "\(count) records")
         }
     }

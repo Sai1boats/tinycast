@@ -5,6 +5,11 @@ import SwiftUI
 @MainActor
 @Observable
 final class UtilityCoordinator {
+    struct ClipboardSuggestion: Equatable {
+        let change: Int
+        let timestampUnit: TimestampConverter.Unit?
+    }
+
     private unowned let core: AppCore
     let rates: CurrencyRateStore
     @ObservationIgnored private var windows: [UtilityTool: AppWindowController] = [:]
@@ -14,7 +19,7 @@ final class UtilityCoordinator {
     private var generation = 0
     private var presentation = UUID()
     /// The clipboard change each window is offering to load; the text itself is never kept.
-    private(set) var clipboardSuggestions: [UtilityTool: Int] = [:]
+    private(set) var clipboardSuggestions: [UtilityTool: ClipboardSuggestion] = [:]
     @ObservationIgnored private var declinedClipboard: [UtilityTool: Int] = [:]
     var jsonInput = "" { didSet { if oldValue != jsonInput { cancelJSON() } } }
     private(set) var jsonOutput = ""
@@ -64,31 +69,43 @@ final class UtilityCoordinator {
         checkClipboard(for: tool)
     }
 
+    func showURLInput(_ text: String) {
+        show(.urlCodec)
+        developerSession(for: .urlCodec).input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        checkClipboard(for: .urlCodec)
+    }
+
     func checkClipboard(for tool: UtilityTool) {
         guard UtilityInputDetector.detectableTools.contains(tool) else { return }
         let change = UtilityClipboard.changeCount
         guard declinedClipboard[tool] != change, let text = UtilityClipboard.text(),
             UtilityInputDetector.tool(for: text) == tool,
-            text.trimmingCharacters(in: .whitespacesAndNewlines) != input(of: tool)
+            text.trimmingCharacters(in: .whitespacesAndNewlines) != input(of: tool),
+            UtilityClipboard.changeCount == change
         else {
             clipboardSuggestions[tool] = nil
             return
         }
-        clipboardSuggestions[tool] = change
+        let unit = tool == .timestamp
+            ? UtilityInputDetector.timestampUnit(for: text.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
+        clipboardSuggestions[tool] = ClipboardSuggestion(change: change, timestampUnit: unit)
     }
 
-    func acceptClipboardSuggestion(for tool: UtilityTool) {
-        declinedClipboard[tool] = UtilityClipboard.changeCount
-        clipboardSuggestions[tool] = nil
-        guard let text = UtilityClipboard.text(), UtilityInputDetector.tool(for: text) == tool else {
+    func acceptClipboardSuggestion(_ suggestion: ClipboardSuggestion, for tool: UtilityTool) {
+        guard clipboardSuggestions[tool] == suggestion, suggestion.change == UtilityClipboard.changeCount,
+            let text = UtilityClipboard.text(), UtilityInputDetector.tool(for: text) == tool,
+            suggestion.change == UtilityClipboard.changeCount
+        else {
+            checkClipboard(for: tool)
             core.showMessage(String(localized: "The clipboard changed. Nothing was loaded."), tone: .danger)
             return
         }
+        declineClipboardSuggestion(for: tool)
         load(text, into: tool)
     }
 
     func declineClipboardSuggestion(for tool: UtilityTool) {
-        declinedClipboard[tool] = clipboardSuggestions[tool]
+        if let suggestion = clipboardSuggestions[tool] { declinedClipboard[tool] = suggestion.change }
         clipboardSuggestions[tool] = nil
     }
 
@@ -99,6 +116,8 @@ final class UtilityCoordinator {
             jsonInput = value
             runJSON(.format)
         case .timestamp:
+            guard let unit = UtilityInputDetector.timestampUnit(for: value) else { return }
+            timestampUnit = unit
             timestampInput = value
             convertTimestamp(fromDate: false)
         case .jwt:
@@ -188,9 +207,7 @@ final class UtilityCoordinator {
             return
         }
         if comparison { session.comparisonInput = text } else { session.input = text }
-        if let tool = developerSessions.first(where: { $0.value === session })?.key {
-            clipboardSuggestions[tool] = nil
-        }
+        if let tool = developerSessions.first(where: { $0.value === session })?.key { retireReadClipboard(for: tool) }
     }
 
     func runJSON(_ operation: JSONTool.Operation) {
@@ -229,7 +246,13 @@ final class UtilityCoordinator {
             return
         }
         jsonInput = text
-        clipboardSuggestions[.json] = nil
+        retireReadClipboard(for: .json)
+    }
+
+    private func retireReadClipboard(for tool: UtilityTool) {
+        guard UtilityInputDetector.detectableTools.contains(tool) else { return }
+        declinedClipboard[tool] = UtilityClipboard.changeCount
+        clipboardSuggestions[tool] = nil
     }
 
     func convertTimestamp(fromDate: Bool) {

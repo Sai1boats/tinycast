@@ -1,5 +1,6 @@
 included:
   - Tinycast
+  - FinderMenuExtension
   - Tests
 
 excluded:

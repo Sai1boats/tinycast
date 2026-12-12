@@ -61,7 +61,7 @@ struct TranslationResultText: NSViewRepresentable {
             .foregroundColor: NSColor(Theme.Colors.textPrimary)
         ]
         guard bilingual else {
-            return NSAttributedString(string: paragraphs.map(\.text).joined(separator: "\n"), attributes: body)
+            return NSAttributedString(string: paragraphs.map(\.textWithEnding).joined(), attributes: body)
         }
         let source: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: max(fontSize - 2, Theme.Size.translationTextMinimum)),
@@ -73,12 +73,12 @@ struct TranslationResultText: NSViewRepresentable {
         var translation = body
         translation[.paragraphStyle] = spaced
         let output = NSMutableAttributedString()
-        for paragraph in paragraphs where !paragraph.text.isEmpty {
-            if output.length > 0 { output.append(NSAttributedString(string: "\n", attributes: translation)) }
-            if !paragraph.source.isEmpty {
-                output.append(NSAttributedString(string: paragraph.source + "\n", attributes: source))
+        for paragraph in paragraphs {
+            if !paragraph.text.isEmpty, !paragraph.source.isEmpty {
+                let ending = paragraph.lineEnding.isEmpty ? "\n" : paragraph.lineEnding
+                output.append(NSAttributedString(string: paragraph.source + ending, attributes: source))
             }
-            output.append(NSAttributedString(string: paragraph.text, attributes: translation))
+            output.append(NSAttributedString(string: paragraph.textWithEnding, attributes: translation))
         }
         return output
     }

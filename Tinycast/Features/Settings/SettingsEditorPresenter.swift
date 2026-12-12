@@ -383,6 +383,7 @@ extension View {
             .environment(navigation)
             .environment(core)
             .environment(core.settings)
+            .environment(core.finderCoordinator)
             .environment(core.remoteSync)
             .environment(core.dictationCoordinator)
             .environment(core.appIndex)

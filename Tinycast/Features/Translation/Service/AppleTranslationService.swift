@@ -21,14 +21,13 @@ enum AppleTranslationService {
         } else {
             sourceLanguage = nil
         }
-        let lines = text.components(separatedBy: "\n")
+        let lines = TranslationResult.lines(in: text)
         let translated = try await TextTranslator.translate(
-            lines, from: sourceLanguage, to: Locale.Language(identifier: targetIdentifier))
+            lines.map(\.content), from: sourceLanguage, to: Locale.Language(identifier: targetIdentifier))
         try Task.checkCancellation()
         let paragraphs = zip(lines, translated).map { line, output in
-            line.trimmingCharacters(in: .whitespaces).isEmpty
-                ? TranslationResult.Paragraph(source: "", text: "")
-                : TranslationResult.Paragraph(source: line, text: output)
+            TranslationResult.Paragraph(
+                source: line.content, text: line.isBlank ? "" : output, lineEnding: line.ending)
         }
         return TranslationResult(
             original: text, paragraphs: paragraphs, source: resolvedSource ?? source,

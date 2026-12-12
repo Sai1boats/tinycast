@@ -322,6 +322,11 @@ query as its input, already inspected or formatted. `CommandCatalog.openInUtilit
 256 KiB, because the row is re-derived on every keystroke. Each row answers to its tool's own
 visibility: hiding JWT Viewer or JSON Tools in Settings › Commands hides its row too.
 
+Recognized Unix timestamps, percent-encoded text and readable Base64 offer their converter or
+decoder in **Actions** (⌘K). Web addresses offer the URL tool with the original address filled
+in. Each action follows its tool's visibility and leaves the result order and Return behavior
+in place. The Actions menu remains available when the query has a tool action and no primary result.
+
 The shape a query has to have is `QuicklinkDestination.detect` returning `.web`, reused rather than
 re-written so `github.com` and `https://…` mean the same thing here as they do in a quicklink. The
 entry is an ordinary `.command`, so `VisibilityStore` still gates it — Commands off hides the row —
@@ -333,6 +338,14 @@ would then carry.
 
 The row prints `AppEntry.subtitle` beside its name — the one field for an entry whose name alone
 can't say what it acts on.
+
+### Quick Add Task
+
+An explicit `todo ` or `待办 ` prefix opens a reviewable task draft. For example, `todo tomorrow 09:00 Report #Work`
+picks an existing Work project. The Chinese shortcut `明天 9 点交周报` also works without a prefix.
+A day alone sets the plan without a notification. The preview shows the destination before Return
+opens Local Todos, where the user can edit and submit. The row follows Local Todos visibility,
+has no independent hotkey and does not teach the launcher a task title.
 
 ### Shell command prefix
 
@@ -909,3 +922,10 @@ fetch files. Quick Look follows upstream and is no longer offered.
 Separate Search keeps files in the dedicated Search Files screen; apps and commands remain together.
 Both modes respect File Search's master switch, scopes and ignore patterns. The preference persists
 in backups and in settings.json as `search.mixed`.
+
+## Dashboard and tools
+
+The Commands pane includes [Today Dashboard](today.md), [Workflows](workflows.md),
+[Batch Process Files](file-batch.md), [Local Transfer](local-transfer.md) and
+[Port Manager](ports.md). Saved workflows are additional command rows carrying a workflow UUID.
+Renaming a workflow preserves its launcher identity and shortcut.

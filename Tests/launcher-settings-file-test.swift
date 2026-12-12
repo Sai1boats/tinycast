@@ -19,9 +19,30 @@ struct LauncherSettingsFileTest {
         testDeletedWaitingRecord()
         testMovedShortcut()
         testTranslationCommand()
+        testOptionalUtilityActions()
 
         print(failures == 0 ? "\nALL PASSED" : "\n\(failures) FAILED")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private static func testOptionalUtilityActions() {
+        let timestamp = "1791849600"
+        let webAddress = "https://example.com/a%20b"
+        check("a timestamp offers the converter", CommandCatalog.optionalUtilityAction(for: timestamp) == .convertTimestamp)
+        check("percent-encoded text offers URL decoding", CommandCatalog.optionalUtilityAction(for: "A%20B") == .decodeURL)
+        check("readable Base64 offers decoding",
+              CommandCatalog.optionalUtilityAction(for: "aGVsbG8gd29ybGQh") == .decodeBase64)
+        check("a URL opens in the browser with a separate action to edit it in the codec",
+              CommandCatalog.openInBrowser(for: webAddress)?.url.absoluteString == webAddress
+                && CommandCatalog.optionalUtilityAction(for: webAddress) == .editURL)
+        check("a plain host also offers a codec input", CommandCatalog.optionalUtilityAction(for: "example.com") == .editURL)
+        check("timestamp and encoded text add no contextual result that could take Return",
+              [timestamp, "A%20B", "aGVsbG8gd29ybGQh"].allSatisfy {
+                  CommandCatalog.openInBrowser(for: $0) == nil && CommandCatalog.openInUtility(for: $0) == nil
+              })
+        check("unrelated text and already handled JSON add no action",
+              ["", "normal text", #"{"a":1}"#, String(repeating: "x", count: CommandCatalog.utilityQueryLimit + 1)]
+                  .allSatisfy { CommandCatalog.optionalUtilityAction(for: $0) == nil })
     }
 
     private static func testTranslationCommand() {

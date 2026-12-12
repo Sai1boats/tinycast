@@ -59,7 +59,7 @@ enum BackupActions {
         guard let destination = chooseSaveLocation(named: "Tinycast", type: .tinycastBackup) else {
             throw CancellationError()
         }
-        let plan = BackupComposer.plan(categories, from: core)
+        let plan = try await BackupComposer.plan(categories, from: core)
         return try await Task.detached(priority: .userInitiated) {
             let staging = try BackupStaging()
             defer { staging.discard() }
@@ -119,12 +119,28 @@ enum BackupActions {
         do {
             let (staging, manifest) = try await openBackup(at: file)
             defer { staging.discard() }
+            guard !manifest.categories.isEmpty else {
+                await present(
+                    core: core, title: String(localized: "Import Backup"), message: nothingImportedText,
+                    symbol: importSymbol, tone: .neutral)
+                return
+            }
+            let preview = BackupCategory.ordered(manifest.categories).map { category in
+                let count = category.countText(manifest.count(category))
+                return [category.descriptor.label, count].compactMap { $0 }.joined(separator: " · ")
+            }
+            guard await core.confirm(
+                title: String(localized: "Import Backup"), message: preview.joined(separator: "\n"),
+                symbol: importSymbol, confirmTitle: String(localized: "Import"), tone: .neutral,
+                confirmRole: .standard)
+            else { return }
             guard
                 let summary = await applyBackup(manifest.categories, from: staging, to: core)
             else { return }
             await present(
                 core: core, title: String(localized: "Backup Imported"),
-                message: summaryText(summary), symbol: importSymbol, tone: .success)
+                message: summaryText(summary), symbol: importSymbol,
+                tone: summary.problems.isEmpty ? .success : .danger)
         } catch {
             await present(
                 core: core, title: String(localized: "Import Failed"),
@@ -226,6 +242,7 @@ enum BackupActions {
         if summary.clipboard > 0 { imported.append(String(localized: "\(summary.clipboard) clips")) }
         if summary.snippets > 0 { imported.append(String(localized: "\(summary.snippets) snippets")) }
         if summary.notes > 0 { imported.append(String(localized: "\(summary.notes) notes")) }
+        if summary.todos > 0 { imported.append(String(localized: "\(summary.todos) tasks")) }
         if summary.learning > 0 {
             imported.append(String(localized: "\(summary.learning) learning records"))
         }

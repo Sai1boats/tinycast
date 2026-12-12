@@ -26,12 +26,14 @@ struct PomodoroTests {
         testConfigReanchor()
         testRestoredNormalization()
         testStatsDayRoll()
+        try testFocusHistory()
         testStatsAccumulation()
         testStatsCompletionDay()
         testFocusSecondsAccumulator()
         testTimeText()
         testTaskBindingAndFreeFocus()
         try await testStoreLifecycle()
+        testSharedDeadline()
 
         print(failures == 0 ? "Pomodoro tests passed" : "\(failures) tests failed")
         exit(failures == 0 ? 0 : 1)
@@ -48,6 +50,34 @@ struct PomodoroTests {
     private final class Clock {
         var now: Date
         init(_ now: Date) { self.now = now }
+    }
+
+    private static func testFocusHistory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("trend.json")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let clock = Clock(now)
+        func load() -> PomodoroStore {
+            PomodoroStore(fileURL: url, configuration: configuration, calendar: calendar,
+                          now: clock.now, clock: { clock.now })
+        }
+        let store = load()
+        store.toggleRunning()
+        clock.now = now.addingTimeInterval(1)
+        store.toggleRunning()
+        store.stop()
+        clock.now = now.addingTimeInterval(86_400)
+        let tomorrow = load()
+        let week = tomorrow.recentDays(length: 7, now: clock.now)
+        check("history archives the previous day on launch", week.count == 7 && week[5].stats.focusSeconds == 1)
+        check("today begins at zero", week[6].stats.focusSeconds == 0)
+        tomorrow.stop()
+        let again = load()
+        let month = again.recentDays(length: 90, now: clock.now)
+        check("month is bounded and survives reload", month.count == 30 && month[28].stats.focusSeconds == 1)
+        again.stop()
     }
 
     private static func testStoreLifecycle() async throws {
@@ -125,6 +155,42 @@ struct PomodoroTests {
         check("unbindTask clears activeTaskID while running free focus",
               callbackStore.state.activeTaskID == nil && callbackStore.state.taskName.isEmpty)
         callbackStore.stop()
+    }
+
+    private static func testSharedDeadline() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let custom = PomodoroConfiguration(focusMinutes: 10, shortBreakMinutes: 2, longBreakMinutes: 7, longBreakEvery: 3)
+        let clock = Clock(now)
+        let url = directory.appendingPathComponent("shared.json")
+        let store = PomodoroStore(fileURL: url, configuration: custom, now: now, clock: { clock.now })
+        var requests = 0
+        store.onSharedDeadline = { requests += 1 }
+        var taskCredits = 0
+        var announcements: [PomodoroPhase] = []
+        store.onFocusCompleted = { _, minutes in taskCredits += minutes }
+        store.onPhaseCompleted = { announcements.append($0) }
+        store.toggleRunning()
+        let deadline = clock.now.addingTimeInterval(600)
+        store.markSharedDeadline(deadline)
+        clock.now = deadline
+        store.toggleRunning()
+        store.toggleRunning()
+        check("a shared deadline requests sync once", requests == 1 && store.state.isRunning)
+        check("the Mac waits for shared credit", taskCredits == 0 && store.stats.completedFocusCount == 0)
+
+        let next = PomodoroState(
+            phase: .shortBreak, isRunning: false, remaining: 120, cycleIndex: 1, taskName: "")
+        let stats = PomodoroStats(day: store.stats.day, completedFocusCount: 1, focusSeconds: 600)
+        for _ in 0..<2 {
+            store.applySyncedSession(
+                next, configuration: custom, stats: stats, focusSeconds: 600, through: nil,
+                timeZone: store.timeZoneForSync, completedDeadline: deadline)
+        }
+        check("shared completion announces once", announcements == [.focus])
+        check("shared credit and next phase are applied exactly once",
+              taskCredits == 0 && store.stats == stats && store.state == next)
+        store.stop()
     }
 
     // MARK: - Engine

@@ -17,7 +17,15 @@ def merge(current, edit, stamp):
         raise HTTPException(409, "base_revision is ahead of server")
     stale = edit.base_revision is not None and edit.base_revision < revision
     old = {item["id"]: item for item in current["items"]}
-    rows = [item.record() for item in edit.items]
+    rows = []
+    for item in edit.items:
+        row = item.record()
+        before = old.get(row["id"])
+        if before:
+            for field in ("plannedDay", "sourceNote"):
+                if field not in item.model_fields_set and field in before:
+                    row[field] = before[field]
+        rows.append(row)
     incoming = {item["id"]: item for item in rows}
     deleted = set(current["deleted_ids"]) | {str(key).upper() for key in edit.deleted_ids}
     if not stale:

@@ -12,6 +12,7 @@ final class RemoteSyncStore: RemoteSyncReporting {
     private(set) var config: RemoteSyncConfig
     var isEnabled: Bool { config.isEnabled }
     var statusDetail: String {
+        if status == .syncing { return status.title }
         if let lastError { return lastError }
         if let lastSyncedAt { return String(localized: "Last synced \(lastSyncedAt.formatted())") }
         return status.title
@@ -55,7 +56,6 @@ final class RemoteSyncStore: RemoteSyncReporting {
         todos.remoteSync = self
         todos.onDidPersistBoard = { [weak self] board in self?.notifyLocalTodosChanged(board) }
         focus.onSessionChanged = { [weak self] in self?.notifyLocalFocusChanged() }
-        focus.serverSettlesDeadline = { [weak self] date in self?.serverOwns(deadline: date) == true }
         configure(config, restart: true)
     }
 
@@ -63,6 +63,7 @@ final class RemoteSyncStore: RemoteSyncReporting {
         guard !stopping, restart || updated != config else { return }
         cancel()
         config = updated
+        enableSharedDeadlineRequests(updated.isEnabled && updated.syncTodos)
         lastError = nil
         serverHealth = nil
         lastSyncedAt = nil
@@ -86,6 +87,7 @@ final class RemoteSyncStore: RemoteSyncReporting {
                 hasToken = token != nil
                 guard updated.isEnabled else { return }
                 guard let token else {
+                    enableSharedDeadlineRequests(false)
                     lastError = RemoteSyncClient.Failure.token.localizedDescription
                     return
                 }
@@ -152,7 +154,7 @@ final class RemoteSyncStore: RemoteSyncReporting {
         guard client != nil, config.syncTodos, let board = changed ?? todos?.board, todos?.loaded == true else { return }
         let stamp = Date.now.ISO8601Format(.init(includingFractionalSeconds: true))
         if loaded {
-            snapshot.observe(board: board, at: stamp)
+            snapshot.observe(board: boardForSync(board), at: stamp)
             saveSnapshot()
         } else {
             pendingBoard = (board, stamp)
@@ -162,7 +164,9 @@ final class RemoteSyncStore: RemoteSyncReporting {
 
     func notifyLocalFocusChanged() {
         guard client != nil, config.syncTodos, let focus else { return }
-        let value = focus.syncState
+        var value = focus.syncState
+        value.revision = snapshot.lastPomodoro?.revision
+        value.mutationID = UUID()
         if loaded {
             snapshot.pendingPomodoro = value
             saveSnapshot()
@@ -170,6 +174,15 @@ final class RemoteSyncStore: RemoteSyncReporting {
             pendingFocus = value
         }
         schedule()
+    }
+
+    func enableSharedDeadlineRequests(_ enabled: Bool) {
+        if enabled {
+            focus?.onSharedDeadline = { [weak self] in self?.syncNow() }
+        } else {
+            focus?.onSharedDeadline = nil
+            focus?.useLocalCalendar()
+        }
     }
 
     private func schedule() {
@@ -182,7 +195,11 @@ final class RemoteSyncStore: RemoteSyncReporting {
     }
 
     func syncNow() {
-        guard let client, !stopping else { return }
+        guard !stopping else { return }
+        guard let client else {
+            if isEnabled, status == .failed { configure(config, restart: true) }
+            return
+        }
         if worker != nil { queued = true; return }
         let identity = generation
         isSyncing = true
@@ -219,12 +236,12 @@ final class RemoteSyncStore: RemoteSyncReporting {
             snapshot = stored
             loaded = true
             if let (board, stamp) = pendingBoard {
-                snapshot.observe(board: board, at: stamp); pendingBoard = nil
+                snapshot.observe(board: boardForSync(board), at: stamp); pendingBoard = nil
             }
             if let pendingFocus { snapshot.pendingPomodoro = pendingFocus; self.pendingFocus = nil }
             lastSyncedAt = snapshot.lastSyncedAt
         }
-        if serverHealth == nil {
+        if serverHealth == nil || (config.syncTodos && serverHealth?.capabilities?.contains("pomodoro-session-v2") != true) {
             let health = try await client.health()
             try check(identity)
             serverHealth = health

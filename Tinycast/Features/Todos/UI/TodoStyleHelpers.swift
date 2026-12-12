@@ -31,10 +31,11 @@ extension TodoFocusBridge.PhaseKind {
 }
 
 extension TodoReminderPreset {
-    var title: String {
+    func title(isToday: Bool) -> String {
         switch self {
         case .in30Minutes: String(localized: "In 30 min")
-        case .tonight: String(localized: "Tonight 18:00")
+        case .tonight:
+            if isToday { String(localized: "Tonight 18:00") } else { String(localized: "Tomorrow 18:00") }
         case .tomorrowMorning: String(localized: "Tomorrow 09:00")
         case .nextMonday: String(localized: "Next Monday")
         }

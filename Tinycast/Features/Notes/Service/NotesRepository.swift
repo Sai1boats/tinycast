@@ -119,18 +119,19 @@ struct NotesRepository: Sendable {
     struct Incoming: Sendable, Equatable {
         let title: String
         let source: String
+        var originalName: String?
     }
 
     /// Beside the existing notes, never over them; an unusable title is skipped, not fatal.
-    func importNotes(_ notes: [Incoming]) throws(Failure) -> Int {
+    func importNotes(_ notes: [Incoming]) throws(Failure) -> [String: String] {
         try mappedError(at: notesDirectory) {
-            var imported = 0
+            var imported: [String: String] = [:]
             for note in notes {
                 guard let base = try? validatedTitle(note.title) else { continue }
-                _ = try claimUniqueURL(base: base) {
+                let url = try claimUniqueURL(base: base) {
                     try NoteFileAccess.writeNewFileAtomically(Data(note.source.utf8), to: $0)
                 }
-                imported += 1
+                imported[note.originalName ?? url.lastPathComponent] = url.lastPathComponent
             }
             return imported
         }

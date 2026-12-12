@@ -102,10 +102,10 @@ struct RemoteSyncTest {
             ```
             """
         try check(
-            RemoteSyncPlanner.assetPaths(in: text) == ["assets/one.png", "assets/two files.jpg"],
+            NoteAssetLinks.assetPaths(in: text) == ["assets/one.png", "assets/two files.jpg"],
             "Markdown destinations")
         try check(
-            RemoteSyncPlanner.replacingAssetPaths(in: text) { _ in "assets/x.jpg" }.contains(
+            NoteAssetLinks.replacingAssetPaths(in: text) { _ in "assets/x.jpg" }.contains(
                 "![二](<assets/x.jpg>"),
             "only destinations rewritten")
         for name in ["../oops.md", ".hidden.md", "a/b.md", "x\\y.md", "test.txt"] {
@@ -354,14 +354,17 @@ struct RemoteSyncTest {
                 repository: NotesRepository(notesDirectory: directory.appending(component: "Notes")))
             let repo = TodoRepository(url: directory.appending(component: "todos.json"))
             let item = LocalTodo(
-                id: UUID(), title: "From Mac", isCompleted: false, project: nil, parentID: nil, reminder: nil)
+                id: UUID(), title: "From Mac", isCompleted: false, project: nil, parentID: nil, reminder: nil,
+                plannedDay: "2030-06-15", sourceNote: "Local note.md")
             try await repo.save(TodoBoard(items: [item]))
             let reminders = Reminders()
             let todos = TodosCoordinator(
                 repository: repo, activation: nil, reminders: reminders, requestProjectName: { _ in nil },
                 confirmDelete: { _, _ in false })
+            let configuration = PomodoroConfiguration(
+                focusMinutes: 10, shortBreakMinutes: 2, longBreakMinutes: 7, longBreakEvery: 3)
             let timer = PomodoroStore(
-                fileURL: directory.appending(component: "focus.json"), configuration: .standard)
+                fileURL: directory.appending(component: "focus.json"), configuration: configuration)
             let sync = RemoteSyncStore(
                 config: settings, directory: directory, tokens: keychain, deviceID: UUID().uuidString)
             sync.start(notes: notes, todos: todos, focus: timer)
@@ -379,12 +382,16 @@ struct RemoteSyncTest {
                 try check(
                     try row.map { try Date($0.updatedAt, strategy: .iso8601) } != nil,
                     "full UTC edit timestamp")
+                try check(
+                    row?.item.plannedDay == "2030-06-15" && row?.item.reminder == nil && row?.item.sourceNote == nil,
+                    "plan syncs independently of reminders and local Notes links")
                 var board = current.board
                 guard let index = board.items.firstIndex(where: { $0.id == item.id }) else {
                     throw URLError(.badServerResponse)
                 }
                 board.items[index].title = "From phone"
                 board.items[index].reminder = Date(timeIntervalSinceNow: 7200)
+                board.items[index].plannedDay = nil
                 var base = RemoteSyncSnapshot()
                 base.accept(current)
                 let stamp = Date.now.addingTimeInterval(1).ISO8601Format(
@@ -393,7 +400,7 @@ struct RemoteSyncTest {
                     local: board, remote: current, previous: base, now: stamp, device: "phone")
                 todos.edit(item)
                 todos.draft = "still editing"
-                _ = try await client.putTodos(edit)
+                _ = try await client.putTodos(edit, includesPlannedDay: true)
                 try await wait { sync.status == .failed }
                 try check(
                     todos.draft == "still editing" && todos.board.items.contains(item),
@@ -404,17 +411,32 @@ struct RemoteSyncTest {
                 try check(
                     reminders.items.contains { $0.id == item.id && $0.reminder != nil }, "reconcile reminders"
                 )
+                try check(
+                    todos.board.items.contains { $0.id == item.id && $0.plannedDay == nil && $0.sourceNote == "Local note.md" },
+                    "clearing a plan remotely preserves the Mac's private note association")
                 try check(try await repo.load() == todos.board, "atomic board apply")
                 timer.focusTask(id: item.id, title: "From phone")
                 try await wait { sync.snapshot.lastPomodoro?.isRunning == true }
                 let running = try await client.pomodoro()
                 try check(running.activeTaskID == item.id && running.endsAt != nil, "start shared focus")
+                try check(
+                    running.configuration == configuration && running.remainingSeconds == 600,
+                    "Mac settings define the shared timing configuration")
                 var paused = running
                 paused.isRunning = false
                 paused.endsAt = nil
                 paused.remainingSeconds = 300
+                paused.startedAt = nil
+                paused.elapsedSeconds = 300
+                paused.mutationID = UUID()
                 _ = try await client.putPomodoro(paused)
                 try await wait { !timer.state.isRunning && timer.state.remaining == 300 }
+                timer.toggleRunning()
+                try await wait { sync.snapshot.lastPomodoro?.isRunning == true }
+                let resumed = try await client.pomodoro()
+                try check(
+                    resumed.elapsedSeconds == 300 && resumed.remainingSeconds == 300 && resumed.configuration == configuration,
+                    "Mac resumes the exact remainder supplied by another device")
                 todos.draft = "Debounced task"
                 todos.submit()
                 await todos.pending?.value
@@ -464,7 +486,7 @@ struct RemoteSyncTest {
     }
 
     static func requirePath(_ content: String) throws -> String {
-        guard let path = RemoteSyncPlanner.assetPaths(in: content).first else {
+        guard let path = NoteAssetLinks.assetPaths(in: content).first else {
             throw CocoaError(.coderInvalidValue)
         }
         return path

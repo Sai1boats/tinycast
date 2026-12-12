@@ -7,6 +7,7 @@ struct NoteActionsMenuView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             row(String(localized: "Copy as Markdown"), "⇧⌘C") { notes.copyNote(plain: false) }
             row(String(localized: "Copy as Plain Text")) { notes.copyNote(plain: true) }
+            row(String(localized: "Create Task from Line")) { notes.createTask() }
             row(String(localized: "Insert Image")) { notes.pickImage() }.disabled(!notes.rendersMarkdown)
             row(String(localized: "Show in Finder"), "⌘O", notes.openNotesFolder)
             row(String(localized: "Clean Unused Images"), "", notes.cleanImages)

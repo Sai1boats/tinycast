@@ -208,6 +208,15 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var emojiCoordinator = EmojiCoordinator(
         frequentEmoji: frequentEmoji, settings: settings, windowController: windowController,
         paletteCoordinator: paletteCoordinator)
+    @ObservationIgnored private(set) lazy var todayCoordinator = TodayCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var portCoordinator = PortCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var workflowsCoordinator = WorkflowsCoordinator(
+        appIndex: appIndex, activation: activationPolicy)
+    @ObservationIgnored private(set) lazy var finderCoordinator = FinderCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var finderFiles = FinderFileCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var finderInspect = FinderInspectCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var fileBatchCoordinator = FileBatchCoordinator(activation: activationPolicy)
+    @ObservationIgnored private(set) lazy var localTransferCoordinator = LocalTransferCoordinator(activation: activationPolicy)
     @ObservationIgnored private(set) lazy var pomodoroStore = PomodoroStore(
         fileURL: AppPaths.applicationSupport().appendingPathComponent("pomodoro-state.json"),
         configuration: settings.pomodoroConfiguration, isEnabled: settings.pomodoroEnabled)
@@ -340,7 +349,10 @@ final class AppCore {
             NSApp.setActivationPolicy(.accessory)
             todoReminders.openItem = { [weak self] in self?.todosCoordinator.show(itemID: $0) }
             todoReminders.start()
+            finderCoordinator.start()
+            fileBatchCoordinator.start()
             todosCoordinator.focusBridge = makeTodoFocusBridge()
+            todosCoordinator.openSourceNote = { [weak self] name in self?.notesCoordinator.openSourceNote(name) }
             pomodoroCoordinator.onFocusCompleted = { [weak self] taskID, minutes in
                 guard let taskID else { return }
                 self?.todosCoordinator.recordCompletedPomodoro(taskID: taskID, minutes: minutes)
@@ -491,6 +503,7 @@ final class AppCore {
                 windowRoomIDs: Set(rooms.rooms.map(\.id)),
                 customWindowSizeIDs: Set(customWindowSizes.sizes.map(\.id)),
                 quickActionIDs: Set(customQuickActions.actions.map(\.id)))
+            connectWorkflows()
             trackHotKeyAllowance()
             // After `hotKeys.start`: Secure Input equivalents are built from the loaded bindings.
             hyperKey.onProblem = { [weak self] in self?.showMessage($0, tone: .danger) }
@@ -536,6 +549,10 @@ final class AppCore {
     }
 
     func handleOpenURL(_ url: URL) {
+        if url.scheme == "tinycast", url.host() == "finder" {
+            finderCoordinator.receive(url)
+            return
+        }
         guard ExtensionDeepLink.claims(url) else { return }
         guard let route = ExtensionDeepLink.route(url: url) else {
             paletteCoordinator.showPalette(mode: .launcher, restoreAnyMode: true)
@@ -549,6 +566,67 @@ final class AppCore {
         }
     }
 
+    private func connectWorkflows() {
+        hotKeys.onRunWorkflow = { [weak self] id in self?.workflowsCoordinator.run(id: id) }
+        workflowsCoordinator.beforeRun = { [weak self] in self?.paletteCoordinator.hidePalette(restoreFocus: false) }
+        workflowsCoordinator.reportFailure = { [weak self] in self?.showMessage($0, tone: .danger) }
+        workflowsCoordinator.confirmDelete = { [weak self] name in
+            guard let self else { return false }
+            return await self.confirm(
+                title: String(localized: "Delete Workflow?"), message: name, symbol: CommandID.workflows.sfSymbol,
+                confirmTitle: String(localized: "Delete"))
+        }
+        workflowsCoordinator.availableLayouts = { [weak self] in
+            guard let self, self.settings.windowManagementEnabled else { return [] }
+            return self.windowLayouts.layouts.map { WorkflowLayoutChoice(id: $0.id, name: $0.name) }
+        }
+        workflowsCoordinator.applyLayout = { [weak self] id in
+            guard let complete = try await self?.windowLayoutCoordinator.applyLayout(id: id) else {
+                throw WorkflowFailure.layoutUnavailable
+            }
+            guard complete else { throw WorkflowFailure.layoutFailed }
+        }
+        workflowsCoordinator.openCommand = { [weak self] command in
+            guard let self else { return false }
+            switch command {
+            case .todos: self.todosCoordinator.show()
+            case .notes:
+                guard self.settings.notesEnabled else { return false }
+                self.notesCoordinator.openEditor()
+            case .pomodoro:
+                guard self.settings.pomodoroEnabled else { return false }
+                self.pomodoroCoordinator.startPomodoro()
+            }
+            return true
+        }
+        workflowsCoordinator.onChange = { [weak self] in
+            guard let self else { return }
+            self.finderCoordinator.publish()
+            let workflows = self.workflowsCoordinator.workflows
+            let live = Set(workflows.map(\.id))
+            let removed = Set(self.appIndex.apps.compactMap { entry -> String? in
+                guard let id = entry.workflowID, !live.contains(id) else { return nil }
+                return entry.id
+            })
+            if !removed.isEmpty {
+                self.favorites.remove(keys: removed)
+                self.visibility.removeItemKeys(removed)
+                self.aliases.removeKeys(removed)
+                for key in removed { self.launcherRanking.reset(itemKey: key) }
+            }
+            self.hotKeys.removeWorkflowBindings(keeping: live)
+            let command = CommandID.workflows
+            self.appIndex.setWorkflowEntries(workflows.map { workflow in
+                AppEntry(
+                    id: "workflow:" + workflow.id.uuidString.lowercased(), name: workflow.name,
+                    url: URL(string: "tinycast://workflow/" + workflow.id.uuidString)!,
+                    bundleID: nil, kind: .command, workflowID: workflow.id, subtitle: command.name,
+                    keywords: command.searchKeywords, iconOverride: .tile(symbol: command.sfSymbol, tint: command.tint))
+            })
+        }
+        workflowsCoordinator.start()
+    }
+
     func allowsHotKeyAction(_ action: HotKeyAction) -> Bool {
         guard visibility.allowsHotKey(action) else { return false }
         // A disabled feature drops its commands from the launcher; their shortcuts go too.
@@ -557,6 +635,7 @@ final class AppCore {
         case .command(let id): return appIndex.isCommandEnabled(id)
         case .windowCommand, .customWindowSize, .windowLayout, .windowRoom:
             return settings.windowManagementEnabled
+        case .workflow(let id): return workflowsCoordinator.workflows.contains { $0.id == id }
         case .customCommand(let id):
             return settings.customCommandsEnabled && customCommands.command(id: id)?.isEnabled == true
         // Snippets load after `start()`; observing `snippets` re-registers them once they arrive.
@@ -579,6 +658,7 @@ final class AppCore {
         case .settingsPane(let bundleID):
             return appIndex.apps.first { $0.kind == .systemSettings && $0.bundleID == bundleID }?
                 .name
+        case .workflow(let id): return workflowsCoordinator.workflows.first { $0.id == id }?.name
         case .customCommand(let id):
             return customCommands.command(id: id)?.name
         case .quicklink(let id):
@@ -603,6 +683,7 @@ final class AppCore {
     }
 
     func flushPendingWritesForTermination() async {
+        await workflowsCoordinator.finishForTermination()
         await todosCoordinator.finishForTermination()
         await qrCodeCoordinator.finishPendingWork()
         await notesCoordinator.prepareForTermination()
@@ -688,6 +769,14 @@ final class AppCore {
     }
 
     func prepareForTermination() {
+        todayCoordinator.close()
+        portCoordinator.close()
+        finderCoordinator.stop()
+        finderFiles.stop()
+        finderInspect.close()
+        fileBatchCoordinator.stop()
+        localTransferCoordinator.stop()
+        workflowsCoordinator.close()
         pomodoroStore.stop()
         if settings.dictationEnabled { dictationCoordinator.prepareForTermination() }
         settingsFile?.flush()

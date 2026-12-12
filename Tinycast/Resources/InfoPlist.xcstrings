@@ -237,6 +237,65 @@
         }
       }
     },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast teilt ausgewählte Dateien und Text erst nach dem Start einer lokalen Übertragung mit Geräten in der Nähe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast shares selected files and text with nearby devices only when you start Local Transfer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast solo comparte archivos y texto seleccionados con dispositivos cercanos cuando inicias una transferencia local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast partage les fichiers et le texte sélectionnés avec les appareils à proximité uniquement lors d’un transfert local lancé par vous."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル転送を開始したときだけ、選択したファイルやテキストを近くのデバイスと共有します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 전송을 시작할 때만 선택한 파일과 텍스트를 주변 기기와 공유합니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Tinycast só compartilha arquivos e textos selecionados com dispositivos próximos quando você inicia uma transferência local."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast передаёт выбранные файлы и текст устройствам поблизости, только когда вы запускаете локальную передачу."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅当你开启局域网快传时，Tinycast 才会与附近设备共享你选择的文件和文字。"
+          }
+        }
+      }
+    },
     "NSMicrophoneUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

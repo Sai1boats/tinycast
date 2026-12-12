@@ -24,6 +24,7 @@ struct LauncherScreen: PaletteScreen {
     /// Only the empty query pins favorites — a category shows its sections without one of its own.
     private let pinsFavorites: Bool
     private let pinnedFavorites: [FavoritesStore.Item]
+    private let hasPinnedArgumentEntry: Bool
     /// How many follow the favorites as Meetings; zero unless the field is empty.
     private let meetingCount: Int
     /// How many follow the meetings as Suggestions; zero unless the field is empty.
@@ -70,6 +71,7 @@ struct LauncherScreen: PaletteScreen {
             self.meeting = nil
             self.pinsFavorites = false
             self.pinnedFavorites = []
+            self.hasPinnedArgumentEntry = false
             self.meetingCount = 0
             self.suggestionCount = 0
             self.matchCount = recent.matchCount
@@ -86,6 +88,7 @@ struct LauncherScreen: PaletteScreen {
         // Listed even when hidden from search: the shortcut that opened it still has to be answered.
         let pinned = vm.argumentEntryID.flatMap(core.customCommands.command(entryID:))
             .map(AppEntry.init).flatMap { $0.name == vm.query ? $0 : nil }
+        self.hasPinnedArgumentEntry = pinned != nil
         let ordered =
             pinned.map { AppIndex.Results(entries: [$0], matchCount: 1) }
             ?? appIndex.orderedResults(
@@ -105,6 +108,15 @@ struct LauncherScreen: PaletteScreen {
                 utility.id == CommandID.openInJWTViewer.rawValue ? .jwtViewer : .jsonTools))
         {
             results.insert(utility, at: 0)
+            matchCount += 1
+        }
+        if pinned == nil, let task = core.launcherCoordinator.quickEntry(for: vm.query),
+            visibility.isVisible(CommandCatalog.makeEntry(.localTodos))
+        {
+            let time = task.reminder?.formatted(date: .abbreviated, time: .shortened) ?? task.plannedDay
+            let subtitle = [task.title, time, task.project ?? String(localized: "Inbox")]
+                .compactMap { $0 }.joined(separator: " · ")
+            results.insert(CommandCatalog.makeEntry(.quickTodo, subtitle: subtitle), at: 0)
             matchCount += 1
         }
         // No card over a pinned row: its fields hang off the selection, which must start on it.
@@ -297,6 +309,35 @@ struct LauncherScreen: PaletteScreen {
     }
 
     func actions(at selection: Int) -> PopoverMenuContent? {
+        let primary = selectedRowActions(at: selection)
+        guard let utility = optionalUtilityAction else { return primary }
+        let destination = utility.destination
+        let command = destination.command
+        let query = vm.query
+        let item = PopoverMenuItem(
+            title: String(localized: "Open \(command.name)"), systemImage: command.sfSymbol,
+            startsSection: primary != nil
+        ) {
+            if utility == .editURL {
+                core.utilityCoordinator.showURLInput(query)
+            } else {
+                core.utilityCoordinator.show(destination.tool, input: query)
+            }
+        }
+        return PopoverMenuContent(header: primary?.header, items: (primary?.items ?? []) + [item])
+    }
+
+    var hasIndependentActions: Bool { optionalUtilityAction != nil }
+
+    private var optionalUtilityAction: CommandCatalog.UtilityAction? {
+        guard !hasPinnedArgumentEntry, !vm.showsRecentLaunches,
+            let utility = CommandCatalog.optionalUtilityAction(for: vm.query),
+            visibility.isVisible(CommandCatalog.makeEntry(utility.destination.command))
+        else { return nil }
+        return utility
+    }
+
+    private func selectedRowActions(at selection: Int) -> PopoverMenuContent? {
         switch row(at: selection) {
         case .calc(let result):
             return result.isActionable ? CalcActionsMenu.content(result: result, core: core) : nil

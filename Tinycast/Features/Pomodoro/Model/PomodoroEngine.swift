@@ -9,20 +9,26 @@ enum PomodoroEngine {
     }
 
     static func start(
-        _ state: PomodoroState, now: Date, configuration: PomodoroConfiguration
+        _ state: PomodoroState, now: Date, configuration: PomodoroConfiguration, settleDepleted: Bool = true
     ) -> Transition {
         guard !state.isRunning else { return Transition(state: state, completed: nil) }
         // A paused phase at zero already passed its deadline; resuming it must settle, not run empty.
-        guard state.remaining > 0 else {
+        guard state.remaining > 0 || !settleDepleted else {
             return advance(state, now: now, configuration: configuration)
         }
-        return Transition(state: running(state, from: state.remaining, now: now), completed: nil)
+        var paused = state
+        paused.elapsedBeforeRun = state.elapsed(at: now, duration: configuration.duration(of: state.phase))
+        return Transition(state: running(paused, from: state.remaining, now: now), completed: nil)
     }
 
-    static func pause(_ state: PomodoroState, now: Date) -> Transition {
+    static func pause(
+        _ state: PomodoroState, now: Date, configuration: PomodoroConfiguration = .standard
+    ) -> Transition {
         guard state.isRunning else { return Transition(state: state, completed: nil) }
         var paused = state
         paused.remaining = remaining(of: state, now: now)
+        paused.elapsedBeforeRun = state.elapsed(at: now, duration: configuration.duration(of: state.phase))
+        paused.startedAt = nil
         paused.isRunning = false
         paused.endsAt = nil
         return Transition(state: paused, completed: nil)
@@ -35,11 +41,11 @@ enum PomodoroEngine {
     }
 
     static func toggleRunning(
-        _ state: PomodoroState, now: Date, configuration: PomodoroConfiguration
+        _ state: PomodoroState, now: Date, configuration: PomodoroConfiguration, settleDepleted: Bool = true
     ) -> Transition {
         state.isRunning
-            ? pause(state, now: now)
-            : start(state, now: now, configuration: configuration)
+            ? pause(state, now: now, configuration: configuration)
+            : start(state, now: now, configuration: configuration, settleDepleted: settleDepleted)
     }
 
     /// Jumps to the next phase without reporting a completion, so the cycle does not move.
@@ -52,6 +58,8 @@ enum PomodoroEngine {
         advanced.phase = next.phase
         advanced.cycleIndex = next.cycleIndex
         advanced.remaining = configuration.duration(of: next.phase)
+        advanced.elapsedBeforeRun = 0
+        advanced.startedAt = nil
         advanced.endsAt = nil
         if state.isRunning {
             advanced = running(advanced, from: advanced.remaining, now: now)
@@ -85,7 +93,7 @@ enum PomodoroEngine {
     /// Binds a task (or nil for Free Focus) and ensures a focus session is running.
     static func focusTask(
         _ state: PomodoroState, id: UUID?, name: String, now: Date,
-        configuration: PomodoroConfiguration
+        configuration: PomodoroConfiguration, settleDepleted: Bool = true
     ) -> Transition {
         var updated = state
         updated.activeTaskID = id
@@ -95,8 +103,10 @@ enum PomodoroEngine {
             updated.isRunning = false
             updated.endsAt = nil
             updated.remaining = configuration.duration(of: .focus)
+            updated.elapsedBeforeRun = 0
+            updated.startedAt = nil
         }
-        return start(updated, now: now, configuration: configuration)
+        return start(updated, now: now, configuration: configuration, settleDepleted: settleDepleted)
     }
 
     /// Advances exactly one phase once its deadline has passed; an overslept session anchors at now.
@@ -115,11 +125,13 @@ enum PomodoroEngine {
         to configuration: PomodoroConfiguration, now: Date
     ) -> PomodoroState {
         let oldDuration = previous.duration(of: state.phase)
-        let elapsed = Swift.min(oldDuration, Swift.max(0, oldDuration - remaining(of: state, now: now)))
+        let elapsed = state.elapsed(at: now, duration: oldDuration)
         var reanchored = state
+        reanchored.elapsedBeforeRun = elapsed
         reanchored.remaining = Swift.max(0, configuration.duration(of: state.phase) - elapsed)
         if state.isRunning {
             reanchored.endsAt = now.addingTimeInterval(reanchored.remaining)
+            reanchored.startedAt = now
         }
         return reanchored
     }
@@ -141,6 +153,7 @@ enum PomodoroEngine {
         if left > duration {
             restored.remaining = duration
             restored.endsAt = now.addingTimeInterval(duration)
+            restored.startedAt = now
         } else {
             restored.remaining = Swift.max(0, left)
         }
@@ -171,13 +184,14 @@ enum PomodoroEngine {
         let completed = state.phase
         var advanced = state
         if completed == .focus {
-            advanced.cycleIndex += 1
+            advanced.cycleIndex = min(advanced.cycleIndex + 1, PomodoroConfiguration.cycleRange.upperBound)
         }
         let next = followingPhase(
             of: completed, cycleIndex: advanced.cycleIndex, configuration: configuration)
         advanced.phase = next.phase
         advanced.cycleIndex = next.cycleIndex
         advanced.remaining = configuration.duration(of: next.phase)
+        advanced.elapsedBeforeRun = 0
         advanced = running(advanced, from: advanced.remaining, now: now)
         return Transition(state: advanced, completed: completed)
     }
@@ -189,6 +203,7 @@ enum PomodoroEngine {
         running.isRunning = true
         running.remaining = remaining
         running.endsAt = now.addingTimeInterval(remaining)
+        running.startedAt = now
         return running
     }
 

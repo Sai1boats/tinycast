@@ -5,9 +5,12 @@ export const asDate = value => typeof value === "number" ? new Date((value+refer
 export const priorities = ["none","low","medium","high"];
 export const labels = ["无","低","中","高"];
 export const palette = ["#38BDF8","#2DD4BF","#34D399","#FBBF24","#FB7185","#60A5FA"];
+const standard = {focusMinutes:25,shortBreakMinutes:5,longBreakMinutes:15,longBreakEvery:4};
+const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const configurations = new Map();
 export const blank = () => ({board:{projects:[],projectColors:{},items:[],revision:0,deleted_ids:[]},
   timer:{activeTaskID:null,activeTaskTitle:"",phaseKind:"focus",endsAt:null,isRunning:false,todayCount:0,todayMinutes:0,
-    notifiedForEndsAt:null,remainingSeconds:1500,statsDate:null,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}});
+    remainingSeconds:standard.focusMinutes*60,statsDate:null,timeZone:browserZone,configuration:standard,cycleIndex:0}});
 export function diff(before, next) {
   const old = new Map(before.items.map(i=>[i.id,i])), ids = new Set(next.items.map(i=>i.id));
   return {upserts:next.items.filter(i=>JSON.stringify(i)!==JSON.stringify(old.get(i.id))),
@@ -42,14 +45,26 @@ export const adapter = {
   },
   ack(base,job,result) {return job.kind === "board" ? {...base,board:result} : {...base,timer:result};},
   advance(job,result,jobs) {
-    if (job.kind !== "board") return [];
-    const next = jobs.find(j=>j.id>job.id && j.kind==="board");
-    return next ? [{...next,board:apply(result,next.delta),revision:result.revision}] : [];
+    const next = jobs.find(j=>j.id>job.id && j.kind===job.kind);
+    if(!next)return [];
+    if(job.kind==="board")return [{...next,board:apply(result,next.delta),revision:result.revision}];
+    const sameEdit=result.mutationID===job.value.mutationID && result.isRunning===job.value.isRunning
+      && result.phaseKind===job.value.phaseKind;
+    if(sameEdit)return [{...next,value:{...next.value,revision:result.revision}}];
+    return [];
   },
   async pull() {const [board,timer] = await Promise.all([api("/todos"),api("/pomodoro")]);return {board,timer};},
-  send(job) {
-    if(job.kind==="timer")return api("/pomodoro",{method:"PUT",body:job.value});
+  async send(job,base) {
+    if(job.kind==="timer"){
+      const value={...job.value,revision:job.value.revision ?? base.timer.revision ?? (await api("/pomodoro")).revision};
+      if(value.revision==null)throw upgradeRequired();
+      return api("/pomodoro",{method:"PUT",body:value});
+    }
     const {projects,projectColors,items,deleted_ids} = job.board;
+    if(items.some(t=>Object.hasOwn(t,"plannedDay"))){
+      const {capabilities}=await api("/health");
+      if(!capabilities?.includes("todo-planned-day"))throw upgradeRequired();
+    }
     return api("/todos",{method:"PUT",body:{projects,projectColors,items,deleted_ids,base_revision:job.revision,updated_by:deviceName}});
   }
 };
@@ -62,12 +77,82 @@ export function preset(key, now=new Date()) {
   return date;
 }
 export const localDay = (date=new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
-export const left = timer => timer.isRunning && timer.endsAt ? Math.max(0,Math.ceil((Date.parse(timer.endsAt)-Date.now())/1000)) : timer.remainingSeconds;
+const upgradeRequired = () => Object.assign(new Error("请升级 Tinycast 同步服务端"),{
+  status:409,data:{detail:"请升级 Tinycast 同步服务端后重试"}});
+
+export function duration(timer,phase=timer.phaseKind) {
+  const key=(phase==="break"?"shortBreak":phase)+"Minutes";
+  return ((timer.configuration || standard)[key] ?? standard.focusMinutes)*60;
+}
+export function remaining(timer,now=Date.now()) {
+  return timer.isRunning && timer.endsAt ? Math.max(0,(Date.parse(timer.endsAt)-now)/1000) : timer.remainingSeconds;
+}
+export const left = timer => Math.ceil(remaining(timer));
+function sessionDay(timeZone,stamp) {
+  if(!configurations.has(timeZone))configurations.set(timeZone,new Intl.DateTimeFormat("sv-SE",{timeZone,dateStyle:"short"}));
+  return configurations.get(timeZone).format(stamp);
+}
+export function timerStats(timer,now=Date.now()) {
+  const zone=timer.timeZone || browserZone, day=sessionDay(zone,now);
+  const sameDay=!timer.statsDate || day===timer.statsDate;
+  let seconds=sameDay?(timer.todayFocusSeconds ?? timer.todayMinutes*60):0;
+  if(timer.isRunning && timer.phaseKind==="focus" && timer.startedAt){
+    const end=Math.min(now,Date.parse(timer.endsAt));
+    let start=Math.max(Date.parse(timer.startedAt),Date.parse(timer.statsThrough || timer.startedAt));
+    if(start<end && sessionDay(zone,end)===day){
+      if(sessionDay(zone,start)!==day){
+        let before=start, after=end;
+        while(after-before>1){
+          const middle=Math.floor((before+after)/2);
+          if(sessionDay(zone,middle)===day)after=middle;
+          else before=middle;
+        }
+        start=after;
+      }
+      seconds+=(end-start)/1000;
+    }
+  }
+  return {statsDate:day,todayCount:sameDay?timer.todayCount:0,todayFocusSeconds:seconds,
+    todayMinutes:Math.floor((seconds+0.001)/60)};
+}
+export function checkpoint(timer,now) {
+  const timeZone=timer.revision===0 && !timer.mutationID ? browserZone : timer.timeZone || browserZone;
+  const value={...timer,timeZone};
+  return {...value,...timerStats(value,now),statsThrough:value.isRunning?new Date(now).toISOString():null,
+    mutationID:crypto.randomUUID()};
+}
+export function startPause(timer,now) {
+  if(timer.isRunning){
+    const started=timer.startedAt ? Date.parse(timer.startedAt) : Date.parse(timer.endsAt)-duration(timer)*1000;
+    timer.elapsedSeconds=(timer.elapsedSeconds || 0)+Math.max(0,(Math.min(now,Date.parse(timer.endsAt))-started)/1000);
+    timer.remainingSeconds=remaining(timer,now);
+    Object.assign(timer,{isRunning:false,endsAt:null,startedAt:null,statsThrough:null});
+  }else{
+    const startedAt=new Date(now).toISOString();
+    Object.assign(timer,{isRunning:true,startedAt,statsThrough:startedAt,
+      endsAt:new Date(now+Math.round(timer.remainingSeconds*1000)).toISOString()});
+  }
+}
+export function selectPhase(timer,phase,now,run=false) {
+  Object.assign(timer,{phaseKind:phase,remainingSeconds:duration(timer,phase),elapsedSeconds:0,
+    isRunning:false,startedAt:null,endsAt:null,statsThrough:null});
+  if(run)startPause(timer,now);
+}
+export function skipPhase(timer,now) {
+  const phase=timer.phaseKind;
+  const next=phase==="focus" ?
+    (timer.cycleIndex>=(timer.configuration || standard).longBreakEvery?"longBreak":"shortBreak") : "focus";
+  if(phase==="longBreak")timer.cycleIndex=0;
+  selectPhase(timer,next,now,timer.isRunning);
+}
 export const clock = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
 export function matches(item,scope) {
   if(scope.startsWith("p:")) return item.project===scope.slice(2);
   if(scope==="inbox")return !item.project;
-  if(scope==="scheduled")return item.reminder!=null;
-  if(scope==="today"){const end=new Date();end.setHours(23,59,59,999);return item.reminder!=null && asDate(item.reminder)<=end;}
+  if(scope==="scheduled")return item.plannedDay!=null || item.reminder!=null;
+  if(scope==="today"){
+    const end=new Date();end.setHours(23,59,59,999);
+    return item.plannedDay!=null && item.plannedDay<=localDay(end) || item.reminder!=null && asDate(item.reminder)<=end;
+  }
   return true;
 }

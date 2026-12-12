@@ -88,6 +88,8 @@ enum Theme {
         static let utilityFocusDigestHeight: CGFloat = 140
         static let utilityGlyph: CGFloat = 16
         static let utilityCloseGlyph: CGFloat = 12
+        static let transferCode: CGFloat = 128
+        static let transferThumbnail: CGFloat = 48
         static let translationPanel = CGSize(width: 960, height: 560)
         static let translationMinimum = CGSize(width: 680, height: 420)
         static let translationTool: CGFloat = 24

@@ -16,7 +16,7 @@ final class WindowLayoutCoordinator {
     /// Dialog and message-HUD presentation, and the editor handoff. Never state this type owns.
     private unowned let core: AppCore
     /// One run at a time: a held shortcut must not stack two passes over the same windows.
-    private var run: Task<Void, Never>?
+    private var run: Task<Bool, Never>?
 
     init(
         store: WindowLayoutStore, settings: AppSettings, appIndex: AppIndex,
@@ -51,15 +51,37 @@ final class WindowLayoutCoordinator {
     // MARK: - Running
 
     func runWindowLayout(id: UUID) {
-        guard settings.windowManagementEnabled, let layout = store.layout(id: id) else { return }
-        // Never restoreFocus: an opened app activates itself, and handing focus back races that.
+        _ = beginRun(id: id)
+    }
+
+    func applyLayout(id: UUID) async throws -> Bool? {
+        try Task.checkCancellation()
+        guard let task = beginRun(id: id) else { return nil }
+        return try await withTaskCancellationHandler {
+            let complete = await task.value
+            try Task.checkCancellation()
+            if task.isCancelled { throw CancellationError() }
+            return complete
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    private func beginRun(id: UUID) -> Task<Bool, Never>? {
+        guard settings.windowManagementEnabled, let layout = store.layout(id: id) else { return nil }
         if paletteCoordinator.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
         let gap = CGFloat(settings.windowGap)
         run?.cancel()
-        run = Task { [weak self] in
+        let task = Task { [weak self] in
+            guard !Task.isCancelled else { return false }
             let outcome = await WindowLayoutRunner.run(layout, gap: gap)
+            guard !Task.isCancelled else { return false }
             await self?.report(outcome, for: layout)
+            return outcome.didAnything && outcome.skipped.isEmpty && outcome.neverAppeared.isEmpty
+                && outcome.openFailures.isEmpty && !outcome.isBlockedOnPermission
         }
+        run = task
+        return task
     }
 
     func prepareForTermination() {

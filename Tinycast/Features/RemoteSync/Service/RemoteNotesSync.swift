@@ -224,7 +224,7 @@ struct RemoteNotesSync {
         if copy, let local {
             let stem = String(id.rawValue.dropLast(3).prefix(40))
             let title = String(localized: "\(stem) (conflict copy)")
-            guard try repository.importNotes([.init(title: title, source: local.content)]) == 1 else {
+            guard try repository.importNotes([.init(title: title, source: local.content)]).count == 1 else {
                 throw CocoaError(.fileWriteUnknown)
             }
         }

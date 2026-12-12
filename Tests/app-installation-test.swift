@@ -89,6 +89,22 @@ struct AppInstallationTest {
         func results(_ query: String) -> AppIndex.Results {
             index.orderedResults(query: query, visibility: visibility, favorites: favorites, hotKeys: hotKeys)
         }
+        let workflowID = UUID()
+        var workflow = AppEntry(
+            id: "workflow:" + workflowID.uuidString, name: "Sample Flow", url: root,
+            bundleID: nil, kind: .command, workflowID: workflowID)
+        index.setWorkflowEntries([workflow])
+        let action = HotKeyAction.workflow(id: workflowID)
+        check("workflow command is indexed", results("Sample Flow").entries.first?.hotKeyAction == action)
+        visibility.setKindEnabled(false, for: .command)
+        check("hidden commands gate workflows", !visibility.allowsHotKey(action))
+        check("hidden commands remove workflow search", !results("Sample Flow").entries.contains { $0.workflowID != nil })
+        visibility.setKindEnabled(true, for: .command)
+        workflow.name = "Updated Flow"
+        index.setWorkflowEntries([workflow])
+        check("rename keeps workflow identity", results("Updated Flow").entries.first?.hotKeyAction == action)
+        index.setWorkflowEntries([])
+        check("removed workflow leaves index", !index.apps.contains { $0.workflowID != nil })
         let copies = results("Android Studio").entries.filter { $0.bundleID == id }
         check("all four installations survive indexing", copies.count == 4)
         check(
@@ -558,6 +574,7 @@ enum CommandCatalog {
 enum HotKeyAction: Hashable, Sendable {
     case togglePalette, dictation, command(CommandID)
     case app(bundleID: String), settingsPane(bundleID: String), quickAction(id: UUID)
+    case workflow(id: UUID)
     case customCommand(id: UUID), systemAction(id: SystemAction.ID), windowCommand(id: WindowCommand.ID)
     case customWindowSize(id: UUID), windowLayout(id: UUID), windowRoom(id: UUID), quicklink(id: UUID)
     case appleShortcut(id: UUID), snippet(id: UUID), extensionCommand(entryID: String)

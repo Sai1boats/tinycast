@@ -6,9 +6,11 @@ struct UtilityActionBar<Operations: View, Actions: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Spacing.xs) {
-                operations
-                actions
+            HStack(spacing: Theme.Spacing.lg) {
+                HStack(spacing: Theme.Spacing.xs) { operations }
+                if Actions.self != EmptyView.self {
+                    HStack(spacing: Theme.Spacing.xs) { actions }
+                }
             }
             .fixedSize()
             VStack(spacing: Theme.Spacing.xs) {

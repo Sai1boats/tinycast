@@ -281,7 +281,8 @@ Source: `Palette/PalettePanel.swift`, `Palette/RootPaletteView.swift`.
 ## Focused utility windows
 
 JSON, Timestamp, Currency, URL encoding, Base64, UUID, Hash, JWT and Text Diff share the
-**Focus Panel / 聚焦面板** design. This is the required design for all nine utility windows and future
+**Focus Panel / 聚焦面板** design. The shared `FocusPanel` header and surface also host Today Dashboard,
+Workflows, Batch Process Files, Local Transfer and Port Manager. This is the required design for all nine utility windows and future
 native utilities. The implementation lives entirely in `Features/Utilities/UI/`; all visual values
 come from `Theme`.
 

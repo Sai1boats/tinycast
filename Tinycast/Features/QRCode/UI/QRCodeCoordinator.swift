@@ -26,6 +26,10 @@ final class QRCodeCoordinator {
         perform { try await self.history.load() }
     }
 
+    func hasPendingInput(for entry: QRCodeEntry) -> Bool {
+        !palette.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && palette.query != entry.content
+    }
+
     func generate() {
         guard history.isLoaded else { load(); return }
         let content = palette.query

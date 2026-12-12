@@ -17,15 +17,15 @@ action group.
   import nothing but Foundation; every engine decision receives `now`. `pomodoro-test` compiles these
   sources and pins the state machine.
 - **`cycleIndex` advances only when a focus phase finishes by its deadline.** A skip reports no
-  completion, does not count and does not advance the cycle. A passed deadline settles at once, one
-  phase per call: oversleeping settles a single phase, and the next one is anchored to the current
-  instant rather than backdated. A paused phase whose remainder reached zero is completed by the next
-  resume — one phase, counted and announced at that instant — never started as a zero-length phase. A
-  long break returns `cycleIndex` to zero.
+  completion and does not advance the focus count. A long break returns the cycle to zero.
+  A standalone timer settles one phase at a time and starts the next phase at the current instant.
+  A shared deadline settles on the sync server and leaves the next phase ready to start on either device.
+  A paused phase with no time left completes when resumed.
 - **Focus time accrues from the 500 ms tick and before session actions.** `PomodoroStats.FocusAccumulator` carries the sub-second
   remainder so a whole second is never truncated away, and one tick credits at most two seconds, so a
-  suspended Mac is not handed hours of focus time. Credit stops at the phase deadline and is limited
-  to the current day; fractional carry resets when the day changes.
+  suspended standalone Mac is not handed hours of focus time. Shared sessions measure wall time
+  between start and pause or the deadline so that closing either client does not lose focus time.
+  Daily focus time uses the running intervals in the session's calendar day and stops at the deadline.
 - **The phase hue is a mark colour.** It tints the badge dot and the progress rail only — never a
   surface.
 - **Off means no entry point, no tick and no widget.** With `pomodoroEnabled` off the two commands
@@ -37,9 +37,9 @@ action group.
   restart. A duration change re-anchors the current phase, running or paused, keeping the time already
   spent: the new remainder is the new duration minus that elapsed part, and a zero remainder settles on
   the next tick.
-- **Phase completions announce through the MessageHUD.** Focus completion shows success
-  "Focus session complete."; a break ending shows neutral "Break's over." Never `NSAlert`, never a
-  system notification.
+- **Phase completions announce through the MessageHUD on the Mac.** Focus completion shows
+  “Focus session complete.” and a break ending shows “Break's over.” A paired Todos PWA can receive
+  its own phase-specific push from the server.
 - **The session persists in `Application Support/pomodoro-state.json`.** State and the day's stats
   are one JSON payload; a day change discards the old bucket rather than merging into it. Focus time is
   flushed about every 30 seconds while ticking and on pause, disable, phase change and configuration
@@ -49,7 +49,7 @@ action group.
   immediately so another launch cannot settle the same persisted phase again. Settings live in `AppSettings` with a
   `pomodoro.*` mirror in settings.json, and `pomodoroEnabled` plus the four duration settings ride
   settings backups.
-- **The day bucket follows the system day.** The stats roll on the calendar-day-change notification
+- **The day bucket follows the system day for a standalone timer and the session's time zone for shared focus.** The stats roll on the calendar-day-change notification
   (and on a time-zone change), so the widget never shows yesterday's count while the timer is paused,
   on a break or switched off. Nothing rolls the day from a view body.
 - **Two launcher commands, owned by Settings → Pomodoro.** `Show Pomodoro` (`command:show-pomodoro`)
@@ -59,7 +59,10 @@ action group.
   timer runs freely with no task bound (or when unbound via `unbindTask()` without interrupting the
   countdown). Binding a task from Local Todos (`focusTask(id:title:)`) updates the active task.
   For a local session, `onFocusCompleted` lets `AppCore` credit the task's count and focused minutes.
-  When the sync server acknowledges a shared deadline, it credits the task and the Mac pulls the board.
+  When the sync server accepts a shared deadline, it credits the task and the Mac pulls the board.
+  The day's counters and the bound task use the time recorded for that session, including time
+  before a pause or duration edit. Focus completed after midnight counts toward the new day's
+  completions. The new day's minutes include the part of the run after midnight.
 
 ## Window behaviour
 
@@ -101,5 +104,12 @@ Calendar notification delivery and the real tick scheduling still require manual
 
 ## Non-goals for v1
 
-System notifications (`UNUserNotification`), auto-pause when the user leaves the Mac, statistics
-history charts, calendar integration, and a menu bar item of its own.
+Native system notifications (`UNUserNotification`), auto-pause when the user leaves the Mac,
+statistics history charts, calendar integration, and a menu bar item of its own.
+
+## Local focus history
+
+The [Today Dashboard](today.md) reads a rolling 7 or 30 calendar days of focus time. The session
+file retains up to 30 earlier nonempty daily totals. On a day change or a later launch it archives
+the previous total before resetting today's counter. Missing days display zero. The current shared
+day follows the session time zone. Historical buckets remain local and are never sent to the server.

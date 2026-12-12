@@ -13,10 +13,69 @@ struct TranslationSessionTests {
         await testStreaming(coordinator, core: core)
         await testFallback(coordinator, core: core)
         await testTraditional(coordinator, core: core)
+        await testHistory(coordinator)
+        await testChunkPreflight(coordinator)
         testPreferences(core.defaults)
         coordinator.close()
         precondition(Permissions.promptCount == 0)
         print("Translation selection, streaming, cancellation, fallback, engine switching and preferences passed")
+    }
+
+    static func testHistory(_ coordinator: TranslationCoordinator) async {
+        let selection = NSRange(location: 3, length: 2)
+        coordinator.text = "😀 unfinished"
+        coordinator.source = "jp"
+        coordinator.destination = "en"
+        TranslationPanelController.selection = selection
+        precondition(coordinator.canBrowseHistory(older: true) && !coordinator.canBrowseHistory(older: false))
+        precondition(!coordinator.browseHistory(older: false))
+        coordinator.sourceCompositionChanged(true)
+        precondition(!coordinator.browseHistory(older: true) && coordinator.text == "😀 unfinished")
+        coordinator.sourceCompositionChanged(false)
+        precondition(coordinator.browseHistory(older: true) && coordinator.result?.text == "current")
+        precondition(coordinator.browseHistory(older: true) && coordinator.result?.text != "current")
+        precondition(coordinator.browseHistory(older: false) && coordinator.result?.text == "current")
+        precondition(coordinator.browseHistory(older: false))
+        precondition(coordinator.text == "😀 unfinished" && coordinator.source == "jp" && coordinator.destination == "en")
+        precondition(TranslationPanelController.selection == selection && coordinator.result == nil)
+
+        coordinator.browseHistory(older: true)
+        coordinator.text = "edit taken from history"
+        precondition(!coordinator.canBrowseHistory(older: false))
+        coordinator.browseHistory(older: true)
+        coordinator.browseHistory(older: false)
+        precondition(coordinator.text == "edit taken from history", "a real edit becomes the current draft")
+
+        coordinator.browseHistory(older: true)
+        coordinator.selectEngine(.apple)
+        precondition(coordinator.text == "edit taken from history" && !coordinator.canBrowseHistory(older: false))
+        await waitUntil { AppleTranslationService.pending != nil }
+        AppleTranslationService.finish(text: "new engine")
+        await waitUntil { coordinator.result?.text == "new engine" }
+
+        coordinator.text = "discarded when the panel closes"
+        coordinator.source = "kor"
+        coordinator.destination = "en"
+        coordinator.browseHistory(older: true)
+        coordinator.close()
+        coordinator.show()
+        precondition(coordinator.text.isEmpty && coordinator.source == "kor" && coordinator.destination == "en")
+        precondition(!coordinator.canBrowseHistory(older: false) && coordinator.canBrowseHistory(older: true))
+        coordinator.browseHistory(older: true)
+        precondition(coordinator.result?.text == "new engine", "closing clears the draft and keeps completed history")
+        coordinator.browseHistory(older: false)
+        precondition(coordinator.text.isEmpty && coordinator.result == nil)
+    }
+
+    static func testChunkPreflight(_ coordinator: TranslationCoordinator) async {
+        let priorRequests = BaiduTranslationService.pending.count
+        coordinator.text = "a" + String(repeating: "\u{301}", count: 3000)
+        coordinator.translate()
+        await waitUntil { AppleTranslationService.pending != nil }
+        precondition(BaiduTranslationService.pending.count == priorRequests, "preflight runs before the first request")
+        precondition(coordinator.displayedEngine == .apple && !coordinator.fallbackReason.isEmpty)
+        AppleTranslationService.finish(text: "oversized grapheme")
+        await waitUntil { coordinator.result?.text == "oversized grapheme" }
     }
 
     static func testSelection(
@@ -342,7 +401,10 @@ final class SettingsCoordinator {
 @MainActor
 final class TranslationPanelController {
     static var isVisible = false
+    static var selection = NSRange(location: 0, length: 0)
+    var sourceSelection: NSRange { Self.selection }
     func show(_ coordinator: TranslationCoordinator) { Self.isVisible = true }
+    func presentSource(_ text: String, selection: NSRange) { Self.selection = selection }
     func setExpanded(_ expanded: Bool) -> Bool { expanded }
     func dismiss() { Self.isVisible = false }
     func focus() {}

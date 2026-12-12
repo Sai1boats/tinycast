@@ -73,6 +73,10 @@ extension SettingsAnchor {
     static let dictationMemory = Self(tab: .dictation, title: "Memory")
     static let dictationOutput = Self(tab: .dictation, title: "Output")
 
+    static let finderExtension = Self(tab: .finderMenu, title: "Finder Extension")
+    static let finderActions = Self(tab: .finderMenu, title: "Menu Actions")
+    static let finderFolders = Self(tab: .finderMenu, title: "Favorite Folders")
+    static let finderWorkflows = Self(tab: .finderMenu, title: "Workflows")
     static let fileSearchFileSearch = Self(tab: .fileSearch, title: "File Search")
     static let fileSearchFullDiskAccess = Self(tab: .fileSearch, title: "Full Disk Access")
     static let fileSearchIndex = Self(tab: .fileSearch, title: "Index")

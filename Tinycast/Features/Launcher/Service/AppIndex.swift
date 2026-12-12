@@ -115,6 +115,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     let url: URL
     let bundleID: String?
     let kind: Kind
+    var workflowID: UUID?
     var primaryInstallationID: String?
     /// Set when a feature pane, not this entry's category pane, lists its controls and gates it.
     var settingsOwner: SettingsTab?
@@ -167,6 +168,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
 
     var localizedName: String {
         switch kind {
+        case .command where workflowID != nil: name
         case .command, .systemAction, .windowCommand:
             NSLocalizedString(name, comment: "Built-in launcher item")
         case .quickAction where CommandCatalog.command(for: self) != nil:
@@ -180,6 +182,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     var hotKeyAction: HotKeyAction? {
         switch kind {
         case .command:
+            if let workflowID { return .workflow(id: workflowID) }
             return CommandCatalog.command(for: self)?.hotKeyAction
         case .quickAction:
             if let command = CommandCatalog.command(for: self) { return command.hotKeyAction }
@@ -450,8 +453,16 @@ final class AppIndex {
         self.aliases = aliases
     }
 
+    private var workflowEntries: [AppEntry] = []
+
+    func setWorkflowEntries(_ entries: [AppEntry]) {
+        guard workflowEntries != entries else { return }
+        workflowEntries = entries
+        publishEntries()
+    }
+
     private var commandEntries: [AppEntry] {
-        visibleCatalogEntries.filter { $0.kind == .command }
+        visibleCatalogEntries.filter { $0.kind == .command } + workflowEntries
     }
 
     private var quickActionEntries: [AppEntry] {

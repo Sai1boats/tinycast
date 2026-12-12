@@ -3,6 +3,7 @@ import hmac
 import mimetypes
 import re
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
@@ -70,7 +71,9 @@ def create_app(kind, runtime):
 
     @app.get(PREFIX + "/health")
     async def health():
-        return dict(status="ok", app=kind, version="1.0.0", tls_cert_sha256=cfg.tls.leaf_sha,
+        return dict(status="ok", app=kind, version="1.0.0",
+                    capabilities=["todo-planned-day", "todo-source-note", "pomodoro-session-v2"],
+                    tls_cert_sha256=cfg.tls.leaf_sha,
                     ca_cert_sha256=cfg.tls.ca_sha)
 
     @app.get("/cert/ca.crt")
@@ -147,24 +150,37 @@ def create_app(kind, runtime):
         events.publish("notes_changed", {"filename": filename})
         return result
 
+    def board_response(state, include_note_links):
+        if not include_note_links:
+            state["items"] = [{k: v for k, v in item.items() if k != "sourceNote"} for item in state["items"]]
+        return state
+
     @api.get("/todos")
-    async def get_board():
-        return await store.call(store.board)
+    async def get_board(include_note_links: bool = True):
+        return board_response(await store.call(store.board), include_note_links)
 
     @api.put("/todos")
-    async def save_board(edit: models.BoardEdit):
+    async def save_board(edit: models.BoardEdit, include_note_links: bool = True):
+        if not include_note_links:
+            for item in edit.items:
+                item.sourceNote = None
+                item.model_fields_set.discard("sourceNote")
         result = await store.call(store.save_board, edit)
         events.publish("todos_changed", {"revision": result["revision"]})
-        return result
+        return board_response(result, include_note_links)
 
     @api.get("/pomodoro")
     async def get_pomodoro():
-        return await store.call(store.pomodoro)
+        result, changed = await store.call(runtime.push.settle_pomodoro, datetime.now(timezone.utc))
+        for event in changed:
+            events.publish(event)
+        return result
 
     @api.put("/pomodoro")
     async def save_pomodoro(edit: models.Pomodoro):
-        result = await store.call(store.accept_pomodoro, edit.record())
-        events.publish("pomodoro_changed")
+        result, changed = await store.call(runtime.push.edit_pomodoro, edit.record(), datetime.now(timezone.utc))
+        for event in changed:
+            events.publish(event)
         return result
 
     @api.get("/devices")

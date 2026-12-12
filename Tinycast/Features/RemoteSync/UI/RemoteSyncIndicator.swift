@@ -36,17 +36,25 @@ struct RemoteSyncIndicator: View {
 
     var body: some View {
         if let store, store.isEnabled {
+            let failed = store.status == .failed
+            let setup = store.status == .setup
             Button(action: store.syncNow) {
-                Image(systemName: store.status.symbol)
-                    .font(.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.vertical, Theme.Spacing.xs)
-                    .background(Theme.Colors.controlSurface, in: Capsule())
+                HStack(spacing: Theme.Spacing.xs) {
+                    Image(systemName: store.status.symbol)
+                    if failed || setup {
+                        Text(failed ? String(localized: "Retry") : store.status.title).lineLimit(1)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(failed || setup ? Color.orange : Theme.Colors.textSecondary)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.xs)
+                .background(Theme.Colors.controlSurface, in: Capsule())
             }
             .buttonStyle(.plain)
+            .disabled(store.status == .syncing || setup)
             .help(store.statusDetail)
-            .accessibilityLabel("Sync Now")
+            .accessibilityLabel(failed ? String(localized: "Retry") : String(localized: "Sync Now"))
             .accessibilityValue(store.statusDetail)
         }
     }

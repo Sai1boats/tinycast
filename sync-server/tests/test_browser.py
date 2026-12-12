@@ -1,8 +1,10 @@
 import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
@@ -139,6 +141,44 @@ def test_browser_todos_offline_inspector_and_deep_link(browser):
     except Exception:
         print("Browser errors",errors,"Visible UI",page.locator("body").inner_text())
         raise
+    finally:
+        context.close()
+
+
+def test_browser_uses_shared_durations_and_shows_plan_only_subtasks(browser):
+    chrome,token=browser
+    context=chrome.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+    page=context.new_page()
+    page.set_default_timeout(7000)
+    parent,child=[str(uuid4()).upper() for _ in range(2)]
+    try:
+        request(TODOS,"todos",token,"PUT",dict(projects=["书单"],items=[
+            dict(id=parent,title="读书",project="书单",isCompleted=False),
+            dict(id=child,parentID=parent,title="复习一章",project="书单",isCompleted=False,plannedDay="2028-02-29")]))
+        config=dict(focusMinutes=10,shortBreakMinutes=2,longBreakMinutes=7,longBreakEvery=3)
+        request(TODOS,"pomodoro",token,"PUT",
+                dict(revision=0,mutationID=str(uuid4()),configuration=config,remainingSeconds=600))
+        pair(page,TODOS,token)
+        page.locator('#mobile-smart [data-value="scheduled"]').click()
+        expect(page.locator("#tasks")).to_contain_text("复习一章")
+        page.get_by_text("复习一章",exact=True).click()
+        expect(page.locator('dialog [data-act="planned-day"]')).to_contain_text("2028-02-29")
+        page.keyboard.press("Escape")
+        page.locator('#tabs [data-act="focus"]').click()
+        expect(page.locator("#focus-page")).to_contain_text("短休息 2m")
+        expect(page.locator("#focus-page")).to_contain_text("长休息 7m")
+        expect(page.locator("#focus-page [data-clock]")).to_have_text("10:00")
+
+        page.locator('#focus-page [data-act="timer-toggle"]').click()
+        until(lambda:request(TODOS,"pomodoro",token)["isRunning"])
+        running=request(TODOS,"pomodoro",token)
+        end=datetime.now(timezone.utc)-timedelta(seconds=1)
+        started=end-timedelta(minutes=10)
+        request(TODOS,"pomodoro",token,"PUT",{**running,"startedAt":started.isoformat(),
+                "endsAt":end.isoformat(),"statsThrough":started.isoformat(),"mutationID":str(uuid4())})
+        expect(page.locator("#focus-page [data-clock]")).to_have_text("02:00")
+        expect(page.get_by_role("button",name="开始休息",exact=True).first).to_be_visible()
+        expect(page.locator("#focus-page [data-focus-stats]")).to_contain_text("1 次 · 10 分钟")
     finally:
         context.close()
 

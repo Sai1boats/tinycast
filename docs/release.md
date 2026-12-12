@@ -17,6 +17,12 @@ local installation signed with another identity, set `CODE_SIGN_IDENTITY` to tha
 selects a separate build directory. These overrides apply to the build invocation and preserve the
 project defaults. Official per-channel releases are built by CI, below.
 
+The app embeds a sandboxed Finder Sync extension under `Contents/PlugIns`. For Apple identities the
+DMG script derives the macOS app group prefix from the signing certificate’s team. Check the matching
+host and extension groups and their nested signatures. A local self-signed identity without an Apple
+team supports the Finder Services menu. The native extension requires a team-signed app and activation
+in System Settings.
+
 ## Required local completion
 
 **Every application development task finishes by packaging and replacing the version currently

@@ -62,6 +62,10 @@ final class LauncherCoordinator {
 
     // MARK: - Activation
 
+    func quickEntry(for query: String) -> TodoQuickEntry? {
+        TodoQuickEntry.query(query, now: .now, calendar: .current, projects: core.todosCoordinator.board.projects)
+    }
+
     func launch(
         _ app: AppEntry, searchQuery: String? = nil, arguments: [String: String] = [:]
     ) {
@@ -74,8 +78,20 @@ final class LauncherCoordinator {
         }
         // Commands dispatch before the palette hides: mode-switching commands keep it open.
         if app.kind == .command {
+            if let id = app.workflowID {
+                core.workflowsCoordinator.run(id: id)
+                return
+            }
             guard let id = CommandCatalog.command(for: app) else { return }
             // Query-driven: only this row knows the URL the typed text resolved to.
+            if id == .quickTodo {
+                guard let searchQuery, let entry = quickEntry(for: searchQuery) else { return }
+                dismissPalette()
+                core.todosCoordinator.showQuickEntry(
+                    title: entry.title, reminder: entry.reminder, plannedDay: entry.plannedDay,
+                    project: entry.project)
+                return
+            }
             if id == .openInBrowser {
                 paletteCoordinator.hidePalette(restoreFocus: false)
                 AppLauncher.open(app.url)
@@ -225,7 +241,7 @@ final class LauncherCoordinator {
             Task { await core.cameraCoordinator.show() }
         case .define:
             core.dictionaryCoordinator.show()
-        case .openInBrowser, .runShellCommand, .openInJWTViewer, .openInJSONTools:
+        case .openInBrowser, .runShellCommand, .openInJWTViewer, .openInJSONTools, .quickTodo:
             break  // Query-driven: each runs where the typed text is, never through this funnel.
         case .joinNextMeeting:
             calendarCoordinator.joinNextMeeting()
@@ -237,6 +253,21 @@ final class LauncherCoordinator {
             calendarCoordinator.openNextMeetingInCalendar()
         case .createEvent:
             calendarCoordinator.createEvent()
+        case .todayDesk:
+            dismissPalette()
+            core.todayCoordinator.show()
+        case .workflows:
+            dismissPalette()
+            core.workflowsCoordinator.show()
+        case .fileBatch:
+            dismissPalette()
+            core.fileBatchCoordinator.show()
+        case .localTransfer:
+            dismissPalette()
+            core.localTransferCoordinator.show()
+        case .portManager:
+            dismissPalette()
+            core.portCoordinator.show()
         case .localTodos:
             dismissPalette()
             core.todosCoordinator.show()

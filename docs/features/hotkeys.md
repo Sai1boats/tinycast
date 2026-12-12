@@ -444,3 +444,10 @@ Setting `recordingAction` is what starts and stops the capture, so there is exac
 callout above the field render the live state from outside the row that opened it. The field itself
 only ever shows the binding; the prompt, the live preview and the conflict message all live in the
 callout. See [ui.md](../ui.md#the-shortcut-recorder-callout).
+
+## Workflow shortcuts
+
+Saved workflows are command rows. Their bindings are keyed by workflow UUID and become active after
+the library loads successfully. A failed read keeps stored bindings intact. Deleting a workflow
+clears its binding, aliases, visibility, ranking and favorites. The Commands switch gates both
+search results and shortcut dispatch.

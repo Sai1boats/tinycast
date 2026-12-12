@@ -50,6 +50,10 @@ struct SettingsBackup: Codable {
         var paletteDraggable: Bool?
         var animationsEnabled: Bool?
         var iconStyle: String?
+        var finderMenuOrder: [String]?
+        var finderMenuHidden: [String]?
+        var finderMenuFolders: [String]?
+        var finderMenuWorkflows: [String]?
         var fileSearchEnabled: Bool?
         var fileSearchScopes: [String]?
         var fileSearchIgnorePatterns: [String]?
@@ -181,6 +185,10 @@ extension SettingsBackup {
             paletteDraggable: s.paletteDraggable,
             animationsEnabled: s.animationsEnabled,
             iconStyle: s.iconStyle.rawValue,
+            finderMenuOrder: s.finderMenuOrder,
+            finderMenuHidden: s.finderMenuHidden,
+            finderMenuFolders: s.finderMenuFolders,
+            finderMenuWorkflows: s.finderMenuWorkflows,
             fileSearchEnabled: s.fileSearchEnabled,
             fileSearchScopes: s.fileSearchScopes,
             fileSearchIgnorePatterns: s.fileSearchIgnorePatterns,
@@ -457,6 +465,22 @@ extension SettingsBackup {
         }
         if let flag = s.fileSearchEnabled {
             settings.fileSearchEnabled = flag
+            count += 1
+        }
+        if let value = s.finderMenuOrder {
+            settings.finderMenuOrder = value
+            count += 1
+        }
+        if let value = s.finderMenuHidden {
+            settings.finderMenuHidden = value
+            count += 1
+        }
+        if let value = s.finderMenuFolders {
+            settings.finderMenuFolders = value
+            count += 1
+        }
+        if let value = s.finderMenuWorkflows {
+            settings.finderMenuWorkflows = value
             count += 1
         }
         if let scopes = s.fileSearchScopes {

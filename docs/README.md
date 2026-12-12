@@ -28,6 +28,14 @@ open with an `## Invariants` section; read it before changing anything in that a
 [quick actions](features/quick-actions.md) ·
 [quick translate](features/translation.md) ·
 [utilities](features/utilities.md) ·
+[today](features/today.md) ·
+[workflows](features/workflows.md) ·
+[Finder menu](features/finder-menu.md) ·
+[Finder file operations](features/finder-files.md) ·
+[Finder file tools](features/finder-inspect.md) ·
+[batch files](features/file-batch.md) ·
+[local transfer](features/local-transfer.md) ·
+[ports](features/ports.md) ·
 [clipboard](features/clipboard.md) ·
 [calculator](features/calculator.md) ·
 [calendar](features/calendar.md) ·

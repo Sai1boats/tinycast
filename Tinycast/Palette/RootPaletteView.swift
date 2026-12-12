@@ -290,9 +290,10 @@ struct RootPaletteView: View {
         let count = screen.rows.count
         let sel = selection(count: count)
         // An extension's Form has no rows to count, but ↵ still acts.
-        let showActionGroup =
+        let showPrimaryAction =
             (count > 0 || screen.actsWithoutRows)
             && screen.hasPrimaryAction(at: sel)
+        let showActions = showPrimaryAction ? screen.hasActions(at: sel) : screen.hasIndependentActions
 
         // One header position, so focus survives the swap. See docs/features/palette.md.
         return keyHandlers(
@@ -308,10 +309,10 @@ struct RootPaletteView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !isCollapsed {
                         bottomBar(
-                            pillLabel: screen.primaryActionTitle, showActionGroup: showActionGroup,
+                            pillLabel: screen.primaryActionTitle, showPrimaryAction: showPrimaryAction,
                             formPrimaryShortcut: screen.hidesSearchField && screen.actsWithoutRows,
                             primaryActionEnabled: screen.isPrimaryActionEnabled(at: sel),
-                            showActions: screen.hasActions(at: sel))
+                            showActions: showActions)
                     }
                 }
                 // No title bar, so this thin top margin is the only place left to grab the panel.
@@ -635,11 +636,11 @@ struct RootPaletteView: View {
                 // The Actions menu has no anchor in the compact bar, so swallow ⌘K there.
                 guard !isCollapsed else { return .handled }
                 let screen = screen
-                guard !screen.rows.isEmpty || screen.actsWithoutRows else { return .handled }
-                // An error calc card has no actions, so don't open an empty panel.
-                guard screen.hasPrimaryAction(at: selection(in: screen)) else { return .handled }
-                // ⌘K opens exactly what the footer advertises, never a menu it doesn't offer.
-                guard screen.hasActions(at: selection(in: screen)) else { return .handled }
+                let selection = selection(in: screen)
+                let hasPrimaryAction = (!screen.rows.isEmpty || screen.actsWithoutRows)
+                    && screen.hasPrimaryAction(at: selection)
+                guard hasPrimaryAction ? screen.hasActions(at: selection) : screen.hasIndependentActions
+                else { return .handled }
                 toggleActions()
                 return .handled
             }
@@ -939,16 +940,16 @@ struct RootPaletteView: View {
     }
 
     private func bottomBar(
-        pillLabel: String, showActionGroup: Bool, formPrimaryShortcut: Bool,
+        pillLabel: String, showPrimaryAction: Bool, formPrimaryShortcut: Bool,
         primaryActionEnabled: Bool, showActions: Bool
     ) -> some View {
         // Floating controls, no bar; the edge dissolve ghosts the rows passing beneath.
         HStack(spacing: 0) {
             Color.clear.frame(width: 0, height: 0)
                 .modifier(ExtensionToastSlot(extensions: extensions, showing: vm.mode == .extensionCommand))
-            if showActionGroup {
+            if showPrimaryAction || showActions {
                 actionGroup(
-                    pillLabel: pillLabel, formPrimaryShortcut: formPrimaryShortcut,
+                    pillLabel: pillLabel, showPrimaryAction: showPrimaryAction, formPrimaryShortcut: formPrimaryShortcut,
                     primaryActionEnabled: primaryActionEnabled,
                     showActions: showActions
                 )
@@ -961,25 +962,28 @@ struct RootPaletteView: View {
     }
 
     private func actionGroup(
-        pillLabel: String, formPrimaryShortcut: Bool, primaryActionEnabled: Bool, showActions: Bool
+        pillLabel: String, showPrimaryAction: Bool, formPrimaryShortcut: Bool,
+        primaryActionEnabled: Bool, showActions: Bool
     ) -> some View {
         HStack(spacing: 2) {
-            BarButton(action: activateSelection) {
-                HStack(spacing: metrics.spacing.sm) {
-                    Text(pillLabel)
-                        .font(metrics.typography.bar)
-                        .foregroundStyle(pillTint)
-                    if formPrimaryShortcut {
-                        HStack(spacing: metrics.spacing.xxs) {
-                            KeyCapChip(text: "⌘", style: .outline)
+            if showPrimaryAction {
+                BarButton(action: activateSelection) {
+                    HStack(spacing: metrics.spacing.sm) {
+                        Text(pillLabel)
+                            .font(metrics.typography.bar)
+                            .foregroundStyle(pillTint)
+                        if formPrimaryShortcut {
+                            HStack(spacing: metrics.spacing.xxs) {
+                                KeyCapChip(text: "⌘", style: .outline)
+                                KeyCapChip(text: "↵", style: .outline)
+                            }
+                        } else {
                             KeyCapChip(text: "↵", style: .outline)
                         }
-                    } else {
-                        KeyCapChip(text: "↵", style: .outline)
                     }
                 }
+                .disabled(!primaryActionEnabled)
             }
-            .disabled(!primaryActionEnabled)
             if showActions {
                 BarButton(action: toggleActions) {
                     HStack(spacing: metrics.spacing.sm) {

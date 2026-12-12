@@ -46,6 +46,11 @@ final class NotesWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    func taskText(in source: String) -> String? {
+        guard let editor, !editor.hasMarkedText(), editor.string == source else { return nil }
+        return NoteTaskSelection.title(in: source, selection: editor.selectedRange())
+    }
+
     func editorReady(_ textView: NoteTextView) {
         editor = textView
         guard let panel, panel.isVisible else { return }

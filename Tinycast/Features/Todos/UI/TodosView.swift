@@ -1,27 +1,16 @@
+import AppKit
 import SwiftUI
 
 struct TodosView: View {
     @Environment(TodosCoordinator.self) private var coordinator
 
     enum TitleFocus: Hashable {
-        case composer, row(UUID), inlineSubtask(UUID), search
+        case list, details, composer, row(UUID), inlineSubtask(UUID), search
+        case inspectorTitle, inspectorNotes, inspectorSubtask
     }
 
     @FocusState private var editingTitle: TitleFocus?
     @State private var reminderPopoverOpen = false
-
-    private var roots: [LocalTodo] {
-        TodoListFilter.rootItems(
-            in: coordinator.items,
-            scope: coordinator.scope,
-            query: coordinator.searchQuery,
-            sort: coordinator.sortOrder,
-            now: .now,
-            calendar: .current)
-    }
-
-    private var activeRoots: [LocalTodo] { roots.filter { !$0.isCompleted } }
-    private var completedRoots: [LocalTodo] { roots.filter(\.isCompleted) }
 
     private var scopeTitle: String {
         switch coordinator.scope {
@@ -34,45 +23,70 @@ struct TodosView: View {
     }
 
     var body: some View {
-        @Bindable var coordinator = coordinator
-        VStack(spacing: 0) {
-            windowHeader
-            Divider()
-            HStack(spacing: 0) {
-                TodoSidebarView()
-                    .frame(width: Theme.Size.todoSidebar)
-                Divider()
-                centerPane
-                if coordinator.inspectorOpen {
+        TimelineView(.everyMinute) { _ in
+            let now = coordinator.now
+            let list = coordinator.presentation(at: now)
+            let visibleIDs = visibleIDs(in: list)
+            GeometryReader { geometry in
+                let compact = geometry.size.width < Theme.Size.todosMinimum.width + Theme.Size.todoInspector
+                let inspectorItem = coordinator.inspectorOpen ? coordinator.selectedID.flatMap(coordinator.item) : nil
+                VStack(spacing: 0) {
+                    windowHeader(compactDetail: compact && inspectorItem != nil)
                     Divider()
-                    TodoInspectorView()
+                    if compact, let item = inspectorItem {
+                        banners
+                            .padding(.horizontal, Theme.Spacing.xl)
+                        inspector(for: item, in: list, now: now)
+                            .focusable(interactions: .activate)
+                            .focused($editingTitle, equals: .details)
+                            .focusEffectDisabled()
+                            .onAppear { editingTitle = .details }
+                    } else {
+                        HStack(spacing: 0) {
+                            TodoSidebarView(openCounts: list.openCounts)
+                                .frame(width: Theme.Size.todoSidebar)
+                            Divider()
+                            centerPane(list, visibleIDs: visibleIDs, now: now)
+                            if let item = inspectorItem {
+                                Divider()
+                                inspector(for: item, in: list, now: now)
+                                    .frame(width: Theme.Size.todoInspector)
+                            }
+                        }
+                    }
                 }
+                .onExitCommand { handleEscape(compact: compact) }
             }
+            .onChange(of: visibleIDs, initial: true) { _, ids in coordinator.reconcileSelection(visibleIDs: ids) }
         }
         .background(Theme.Colors.utilitySurface)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.utilityWindow, style: .continuous))
         .ignoresSafeArea()
         .background { shortcutTriggers }
+        .onChange(of: coordinator.composerFocusRequest, initial: true) { _, request in
+            if request != 0 { editingTitle = .composer }
+        }
     }
 
-    private var windowHeader: some View {
+    private func inspector(for item: LocalTodo, in list: TodoListPresentation, now: Date) -> some View {
+        TodoInspectorView(item: item, subtasks: list.children[item.id, default: []], now: now, editingTitle: $editingTitle)
+            .id(item.id)
+    }
+
+    private func windowHeader(compactDetail: Bool) -> some View {
         HStack(spacing: Theme.Spacing.md) {
             Label("Local Todos", systemImage: "checklist")
                 .font(Theme.Typography.utilityTitle)
-            if let snap = coordinator.focusBridge?.snapshot, snap.isEnabled {
-                Text(verbatim: "\(snap.todayCount) · \(snap.todayMinutes)m")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.vertical, Theme.Spacing.xxs + 1)
-                    .background(Theme.Colors.controlSurface, in: Capsule())
-            }
             Spacer()
             RemoteSyncIndicator(store: coordinator.remoteSync)
             Button {
-                coordinator.inspectorOpen.toggle()
+                if coordinator.inspectorOpen {
+                    closeInspector()
+                } else if let id = coordinator.selectedID {
+                    coordinator.showInspector(for: id)
+                }
             } label: {
-                Label("Inspector", systemImage: "sidebar.right")
+                Label(compactDetail ? "Back" : "Inspector", systemImage: compactDetail ? "chevron.left" : "sidebar.right")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(
                         coordinator.inspectorOpen
@@ -85,7 +99,9 @@ struct TodosView: View {
                         in: RoundedRectangle(cornerRadius: Theme.Radius.barControl, style: .continuous))
             }
             .buttonStyle(.plain)
-            .help("Toggle Inspector")
+            .disabled(coordinator.selectedID == nil)
+            .opacity(coordinator.selectedID == nil ? 0.55 : 1)
+            .help(compactDetail ? "Back" : "Toggle Inspector")
 
             Button("Close", systemImage: "xmark", action: coordinator.close)
                 .labelStyle(.iconOnly)
@@ -95,26 +111,27 @@ struct TodosView: View {
         .padding(.vertical, Theme.Spacing.xl)
     }
 
-    private var centerPane: some View {
+    private func centerPane(_ list: TodoListPresentation, visibleIDs: [UUID], now: Date) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            centerHeader
-            progressStrip
+            centerHeader(list)
+            progressStrip(list)
             banners
-            listSurface
-            composerCard
+            listSurface(list, visibleIDs: visibleIDs, now: now)
+            composerCard(now: now)
         }
         .padding(Theme.Spacing.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private var centerHeader: some View {
+    private func centerHeader(_ list: TodoListPresentation) -> some View {
         @Bindable var coordinator = coordinator
         return HStack(spacing: Theme.Spacing.md) {
             Text(verbatim: scopeTitle)
                 .font(.title.bold())
                 .lineLimit(1)
-            if !roots.isEmpty {
-                Text(verbatim: "\(completedRoots.count)/\(roots.count)")
+                .layoutPriority(1)
+            if list.rootCount > 0 {
+                Text(verbatim: "\(list.completed.count)/\(list.rootCount)")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(Theme.Colors.textTertiary)
             }
@@ -140,7 +157,8 @@ struct TodosView: View {
                 }
             }
             .padding(.horizontal, Theme.Spacing.md)
-            .frame(width: 170, height: 30)
+            .frame(minWidth: 98, idealWidth: 170, maxWidth: 170)
+            .frame(height: 30)
             .background(
                 Theme.Colors.controlSurface,
                 in: RoundedRectangle(cornerRadius: Theme.Radius.barControl, style: .continuous))
@@ -164,9 +182,9 @@ struct TodosView: View {
     }
 
     @ViewBuilder
-    private var progressStrip: some View {
-        if !roots.isEmpty {
-            ProgressView(value: Double(completedRoots.count), total: Double(roots.count))
+    private func progressStrip(_ list: TodoListPresentation) -> some View {
+        if list.rootCount > 0 {
+            ProgressView(value: Double(list.completed.count), total: Double(list.rootCount))
                 .tint(Theme.Colors.success)
                 .accessibilityElement(children: .combine)
         }
@@ -205,6 +223,7 @@ struct TodosView: View {
                     .buttonStyle(.borderless)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.Colors.brand)
+                    .disabled(!coordinator.canRestoreDeletion)
                 Button("Dismiss", systemImage: "xmark", action: coordinator.dismissUndo)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
@@ -218,11 +237,19 @@ struct TodosView: View {
         }
     }
 
-    private var listSurface: some View {
+    private func visibleIDs(in list: TodoListPresentation) -> [UUID] {
+        let visibleRoots = coordinator.showCompletedGroup ? list.active + list.completed : list.active
+        return visibleRoots.flatMap { root in
+            [root.id] + (coordinator.isExpanded(root.id, matchingParents: list.matchingParents)
+                ? list.children[root.id, default: []].map(\.id) : [])
+        }
+    }
+
+    private func listSurface(_ list: TodoListPresentation, visibleIDs: [UUID], now: Date) -> some View {
         ZStack {
             if !coordinator.loaded {
                 if coordinator.pending != nil { ProgressView() }
-            } else if roots.isEmpty {
+            } else if list.rootCount == 0 {
                 ContentUnavailableView(
                     coordinator.searchQuery.isEmpty ? "No tasks yet" : "No matching tasks",
                     systemImage: "checklist")
@@ -230,37 +257,49 @@ struct TodosView: View {
                 ScrollViewReader { scroll in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                            ForEach(activeRoots) { task in taskGroup(task) }
-                            if !completedRoots.isEmpty {
-                                completedSection
+                            ForEach(list.active) { task in taskGroup(task, in: list, now: now) }
+                            if !list.completed.isEmpty {
+                                completedSection(list, now: now)
                             }
                         }
                     }
-                    .onChange(of: coordinator.editingID, initial: true) { _, id in
+                    .onChange(of: coordinator.editingID) { _, id in
                         if let id { scroll.scrollTo(id) }
                     }
+                    .onChange(of: coordinator.selectedID) { _, id in
+                        if let id { scroll.scrollTo(id) }
+                    }
+                }
+                .focusable(interactions: .activate)
+                .focused($editingTitle, equals: .list)
+                .focusEffectDisabled()
+                .onKeyPress(keys: [.upArrow, .downArrow, .space, .return]) { press in
+                    handleListKey(press, visibleIDs: visibleIDs)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func taskGroup(_ item: LocalTodo) -> some View {
-        let children = coordinator.items.filter { $0.parentID == item.id }
-        let showChildren = coordinator.expanded.contains(item.id) && !children.isEmpty
+    private func taskGroup(_ item: LocalTodo, in list: TodoListPresentation, now: Date) -> some View {
+        let children = list.children[item.id, default: []]
+        let showChildren = coordinator.isExpanded(item.id, matchingParents: list.matchingParents) && !children.isEmpty
         let addingInline = coordinator.inlineSubtaskParentID == item.id
         return VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             TodoTaskRowView(
-                item: item, children: children, isSubtask: false, editingTitle: $editingTitle
-            )
+                item: item, children: children, isSubtask: false, expanded: showChildren,
+                now: now, editingTitle: $editingTitle
+            ) {
+                coordinator.toggleExpansion(item.id, matchingParents: list.matchingParents)
+            }
             .id(item.id)
             if showChildren || addingInline {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     if showChildren {
                         ForEach(children) { child in
                             TodoTaskRowView(
-                                item: child, children: [], isSubtask: true,
-                                editingTitle: $editingTitle
+                                item: child, children: [], isSubtask: true, expanded: false,
+                                now: now, editingTitle: $editingTitle, toggleExpansion: {}
                             )
                             .id(child.id)
                         }
@@ -285,7 +324,6 @@ struct TodosView: View {
                 .font(.callout)
                 .focused($editingTitle, equals: .inlineSubtask(parent.id))
                 .onSubmit { coordinator.submitInlineSubtask() }
-                .onExitCommand { coordinator.cancelInlineSubtask() }
             Button("Cancel", action: coordinator.cancelInlineSubtask)
                 .buttonStyle(.borderless)
                 .font(.caption)
@@ -303,7 +341,7 @@ struct TodosView: View {
         .onAppear { editingTitle = .inlineSubtask(parent.id) }
     }
 
-    private var completedSection: some View {
+    private func completedSection(_ list: TodoListPresentation, now: Date) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Button {
                 coordinator.showCompletedGroup.toggle()
@@ -314,7 +352,7 @@ struct TodosView: View {
                             ? "chevron.down" : "chevron.right"
                     )
                     .font(.caption2.weight(.semibold))
-                    Text(verbatim: "\(String(localized: "Completed")) (\(completedRoots.count))")
+                    Text(verbatim: "\(String(localized: "Completed")) (\(list.completed.count))")
                         .font(.caption.weight(.medium))
                 }
                 .foregroundStyle(Theme.Colors.textTertiary)
@@ -325,31 +363,17 @@ struct TodosView: View {
             .padding(.top, Theme.Spacing.md)
 
             if coordinator.showCompletedGroup {
-                ForEach(completedRoots) { task in taskGroup(task) }
+                ForEach(list.completed) { task in taskGroup(task, in: list, now: now) }
             }
         }
     }
 
-    private var composerCard: some View {
+    private func composerCard(now: Date) -> some View {
         @Bindable var coordinator = coordinator
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            if coordinator.editingID == nil,
-               let parent = coordinator.items.first(where: { $0.id == coordinator.parentID })
-            {
-                HStack(spacing: Theme.Spacing.sm) {
-                    Label(parent.title, systemImage: "arrow.turn.down.right")
-                        .font(.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                    Spacer()
-                    Button("Cancel", action: coordinator.cancelEditing)
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                }
-                .padding(.horizontal, Theme.Spacing.xs)
-            }
-
-            if reminderPopoverOpen && coordinator.editingID == nil {
-                composerReminderTray
+            if coordinator.editingID == nil {
+                composerContext(now: now)
+                if reminderPopoverOpen { composerReminderTray(now: now) }
             }
 
             HStack(spacing: Theme.Spacing.md) {
@@ -388,9 +412,6 @@ struct TodosView: View {
                 } label: {
                     HStack(spacing: Theme.Spacing.xs) {
                         Image(systemName: "bell")
-                        if coordinator.reminderEnabled {
-                            Text(coordinator.reminderDate.formatted(date: .omitted, time: .shortened))
-                        }
                     }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(
@@ -433,7 +454,38 @@ struct TodosView: View {
         .disabled(!coordinator.loaded || coordinator.editingID != nil)
     }
 
-    private var composerReminderTray: some View {
+    @ViewBuilder
+    private func composerContext(now: Date) -> some View {
+        let parent = coordinator.parentID.flatMap(coordinator.item)
+        let planned = coordinator.composerPlan(at: now)
+        let reminder = coordinator.reminderEnabled ? coordinator.reminderDate : nil
+        if parent != nil || planned != nil || reminder != nil || coordinator.isQuickEntry {
+            HStack(spacing: Theme.Spacing.md) {
+                if let parent {
+                    Label(parent.title, systemImage: "arrow.turn.down.right")
+                        .lineLimit(1)
+                }
+                if let planned {
+                    Label(planned.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                        .help("Planned date")
+                }
+                if let reminder {
+                    Label(reminder.formatted(date: .abbreviated, time: .shortened), systemImage: "bell")
+                        .help("Time reminder")
+                }
+                Spacer()
+                if parent != nil || coordinator.isQuickEntry {
+                    Button("Cancel", action: coordinator.cancelEditing)
+                        .buttonStyle(.borderless)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(Theme.Colors.textSecondary)
+            .padding(.horizontal, Theme.Spacing.xs)
+        }
+    }
+
+    private func composerReminderTray(now: Date) -> some View {
         @Bindable var coordinator = coordinator
         return VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             HStack(spacing: Theme.Spacing.sm) {
@@ -457,13 +509,15 @@ struct TodosView: View {
                 .foregroundStyle(Theme.Colors.textTertiary)
             }
 
-            HStack(spacing: Theme.Spacing.sm) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Theme.Spacing.sm) {
                 ForEach(TodoReminderPreset.allCases, id: \.self) { preset in
+                    let date = coordinator.reminderDate(for: preset, at: now)
                     Button {
-                        coordinator.reminderDate = preset.date(from: .now, calendar: .current)
+                        coordinator.reminderDate = date
                         coordinator.reminderEnabled = true
                     } label: {
-                        Text(verbatim: preset.title)
+                        Text(verbatim: preset.title(isToday: coordinator.isToday(date, relativeTo: now)))
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.textPrimary)
                             .padding(.horizontal, Theme.Spacing.md)
@@ -505,9 +559,9 @@ struct TodosView: View {
 
     private var shortcutTriggers: some View {
         Group {
-            Button("") { editingTitle = .composer }
+            Button("") { focus(.composer) }
                 .keyboardShortcut("n", modifiers: .command)
-            Button("") { editingTitle = .search }
+            Button("") { focus(.search) }
                 .keyboardShortcut("f", modifiers: .command)
             Button("") {
                 if let selectedID = coordinator.selectedID,
@@ -522,11 +576,78 @@ struct TodosView: View {
             }
             .keyboardShortcut("p", modifiers: .command)
             Button("") {
-                if coordinator.canUndoDelete { coordinator.undoDelete() }
+                if !textInputFocused { coordinator.undoDelete() }
             }
             .keyboardShortcut("z", modifiers: .command)
+            .disabled(!coordinator.canRestoreDeletion || textInputFocused)
         }
         .hidden()
+    }
+
+    private func focus(_ target: TitleFocus) {
+        if target == .composer { coordinator.finishRowEditor() }
+        if coordinator.inspectorOpen { coordinator.closeInspector() }
+        editingTitle = target
+    }
+
+    private func closeInspector() {
+        coordinator.closeInspector()
+        editingTitle = .list
+    }
+
+    private var textInputFocused: Bool {
+        if let editingTitle, editingTitle != .list, editingTitle != .details { return true }
+        return NSApp.keyWindow?.firstResponder is any NSTextInputClient
+    }
+
+    private func handleListKey(_ press: KeyPress, visibleIDs: [UUID]) -> KeyPress.Result {
+        guard editingTitle == .list, !textInputFocused,
+            press.modifiers.isDisjoint(with: [.command, .option, .control, .shift])
+        else { return .ignored }
+        let current = coordinator.selectedID.flatMap(visibleIDs.firstIndex(of:))
+        switch press.key {
+        case .upArrow, .downArrow:
+            if let current {
+                let next = press.key == .upArrow ? current - 1 : current + 1
+                if visibleIDs.indices.contains(next) { coordinator.selectTask(visibleIDs[next]) }
+            } else {
+                coordinator.selectTask(press.key == .upArrow ? visibleIDs.last : visibleIDs.first)
+            }
+        case .space:
+            if let id = coordinator.selectedID, let item = coordinator.item(id) { coordinator.toggle(item) }
+        case .return:
+            if let id = coordinator.selectedID { coordinator.showInspector(for: id) }
+        default: return .ignored
+        }
+        return .handled
+    }
+
+    private func handleEscape(compact: Bool) {
+        if let responder = NSApp.keyWindow?.firstResponder as? any NSTextInputClient, responder.hasMarkedText() {
+            return
+        }
+        switch editingTitle {
+        case .row:
+            coordinator.finishRowEditor()
+        case .inlineSubtask:
+            coordinator.closeInlineSubtask()
+        case .inspectorTitle, .inspectorNotes:
+            if let id = coordinator.selectedID { coordinator.saveTextDraft(id) }
+        case .composer, .search, .inspectorSubtask:
+            break
+        case .none, .list, .details:
+            if reminderPopoverOpen {
+                reminderPopoverOpen = false
+            } else if coordinator.inspectorOpen {
+                closeInspector()
+            } else if coordinator.isQuickEntry {
+                coordinator.cancelEditing()
+            } else {
+                coordinator.close()
+            }
+            return
+        }
+        editingTitle = compact && coordinator.inspectorOpen ? .details : .list
     }
 
     private var emptyTitle: Bool {

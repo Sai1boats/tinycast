@@ -4,7 +4,7 @@ import ipaddress
 import json
 import logging
 import socket
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -125,6 +125,71 @@ class Push:
           SELECT ?, endpoint, ? FROM push_subscriptions WHERE app='todos'""",
                               (event, packed(dict(title=title, body=body, tag=event, data=data))))
 
+    def settle_pomodoro(self, at, board=None):
+        session = self.store.pomodoro()
+        end = session["endsAt"]
+        if not session["isRunning"] or not end or instant(end) > at:
+            return session, []
+        db = self.store.db
+        deadline = instant(end)
+        phase = session["phaseKind"]
+        config = session["configuration"]
+        changed = []
+        fresh = db.execute("INSERT OR IGNORE INTO pomodoro_history VALUES(?)", (end,)).rowcount
+        if fresh:
+            if phase == "focus":
+                duration = config["focusMinutes"] * 60
+                started = instant(session["startedAt"]) if session["startedAt"] else deadline - timedelta(seconds=duration)
+                elapsed = session["elapsedSeconds"] + (deadline - started).total_seconds()
+                self.record_focus(session, board if board is not None else self.store.board(), elapsed, started,
+                                  deadline, changed)
+                task = session["activeTaskID"]
+                data = {"url": "/?task=" + task, "taskId": task} if task else {"url": "/"}
+                self.enqueue("focus/" + end, "番茄专注已完成", session["activeTaskTitle"] or "休息一下吧", data)
+            else:
+                self.enqueue("break/" + end, "番茄休息已结束", "准备好后开始下一轮专注吧", {"url": "/"})
+        if phase == "focus":
+            session["cycleIndex"] = min(session["cycleIndex"] + 1, 12)
+            next_phase = "longBreak" if session["cycleIndex"] >= config["longBreakEvery"] else "shortBreak"
+        else:
+            next_phase = "focus"
+            if phase == "longBreak":
+                session["cycleIndex"] = 0
+        session.update(isRunning=False, notifiedForEndsAt=end, completedPhaseKind=phase, phaseKind=next_phase,
+                       endsAt=None, remainingSeconds=config[next_phase + "Minutes"] * 60,
+                       startedAt=None, elapsedSeconds=0, statsThrough=None, revision=session["revision"] + 1)
+        self.store.save_pomodoro(session)
+        changed.append("pomodoro_changed")
+        return session, changed
+
+    def record_focus(self, session, board, elapsed, started, deadline, changed):
+        zone = ZoneInfo(session["timeZone"])
+        date = deadline.astimezone(zone).date()
+        day = date.isoformat()
+        start_of_day = datetime.combine(date, time.min, zone).astimezone(timezone.utc)
+        through = instant(session["statsThrough"]) if session["statsThrough"] else started
+        seconds = max(0, (deadline - max(started, through, start_of_day)).total_seconds())
+        if session["statsDate"] and session["statsDate"] != day:
+            session.update(todayCount=0, todayFocusSeconds=0)
+        total = session["todayFocusSeconds"] + seconds
+        session.update(statsDate=day, todayCount=session["todayCount"] + 1,
+                       todayFocusSeconds=total, todayMinutes=int((total + 0.001) // 60))
+        item = next((item for item in board["items"] if item["id"] == session["activeTaskID"]), None)
+        if item:
+            stamp = now()
+            item.update(completedPomodoros=item.get("completedPomodoros", 0) + 1,
+                        focusedMinutes=item.get("focusedMinutes", 0) + int((elapsed + 0.001) // 60), updatedAt=stamp)
+            board.update(revision=board["revision"] + 1, updated_at=stamp, updated_by="pomodoro")
+            write_board(self.store.db, board)
+            changed.append("todos_changed")
+
+    def edit_pomodoro(self, state, at):
+        current, changed = self.settle_pomodoro(at)
+        result = self.store.accept_pomodoro(state)
+        if result != current and "pomodoro_changed" not in changed:
+            changed.append("pomodoro_changed")
+        return result, changed
+
     def collect(self, at):
         db, state = self.store.db, self.store.board()
         due = {}
@@ -137,40 +202,14 @@ class Push:
             if added.rowcount:
                 self.enqueue(task + "/" + reminder, "Tinycast 待办提醒", item["title"], {"url": "/?task=" + task, "taskId": task})
                 db.execute("INSERT OR REPLACE INTO reminder_notifications VALUES(?,?,?)", (task, reminder, now()))
-        changed = []
-        session = self.store.pomodoro()
-        end = session["endsAt"]
-        if session["isRunning"] and end and instant(end) <= at:
-            fresh = db.execute("INSERT OR IGNORE INTO pomodoro_history VALUES(?)", (end,)).rowcount
-            focus = session["phaseKind"] == "focus"
-            if fresh and session["notifiedForEndsAt"] != end:
-                task = session["activeTaskID"]
-                self.enqueue("focus/" + end, "番茄专注已完成", session["activeTaskTitle"] or "休息一下吧",
-                             {"url": "/?task=" + task, "taskId": task} if task else {"url": "/"})
-                if focus:
-                    day = at.astimezone(ZoneInfo(session.get("timeZone", "UTC"))).date().isoformat()
-                    if session["statsDate"] and session["statsDate"] != day:
-                        session.update(todayCount=0, todayMinutes=0)
-                    session.update(statsDate=day, todayCount=session["todayCount"] + 1, todayMinutes=session["todayMinutes"] + 25)
-                    item = next((i for i in state["items"] if i["id"] == task), None)
-                    if item:
-                        item.update(completedPomodoros=item.get("completedPomodoros", 0) + 1,
-                                    focusedMinutes=item.get("focusedMinutes", 0) + 25, updatedAt=now())
-                        state.update(revision=state["revision"] + 1, updated_at=now(), updated_by="pomodoro")
-                        write_board(db, state)
-                        changed.append("todos_changed")
-            phase = ("longBreak" if session["todayCount"] % 4 == 0 else "shortBreak") if focus else "focus"
-            session.update(isRunning=False, notifiedForEndsAt=end, phaseKind=phase, endsAt=None,
-                           remainingSeconds={"longBreak": 900, "shortBreak": 300, "focus": 1500}[phase])
-            self.store.save_pomodoro(session)
-            changed.append("pomodoro_changed")
+        _, changed = self.settle_pomodoro(at, state)
         rows = db.execute("""SELECT s.*, q.event, q.payload FROM push_queue q
           JOIN push_subscriptions s ON s.endpoint=q.endpoint ORDER BY q.rowid LIMIT 100""")
         deliveries = []
         for row in rows.fetchall():
             delivery = dict(row)
             event = delivery["event"]
-            if not event.startswith("focus/"):
+            if not event.startswith(("focus/", "break/")):
                 if event not in due:
                     db.execute("DELETE FROM push_queue WHERE event=?", (event,))
                     continue

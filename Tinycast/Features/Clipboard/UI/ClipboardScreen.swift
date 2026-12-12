@@ -129,41 +129,61 @@ struct ClipboardScreen: PaletteScreen {
     func body(selection: Int, scroll: ScrollIntent) -> AnyView {
         AnyView(
             content(selection: selection, scroll: scroll)
-                .onChange(of: ClipFollowKey(id: store.items.first?.id, token: vm.followToken)) {
-                    old, new in
+                .onChange(of: ClipFollowKey(id: store.items.first?.id, token: vm.followToken)) { old, new in
                     follow(from: old, to: new)
                 }
+                .onChange(of: vm.isVisible) { _, visible in
+                    if !visible { core.clipboardCoordinator.cancelMerge() }
+                }
+                .onDisappear { core.clipboardCoordinator.cancelMerge() }
         )
     }
 
     @ViewBuilder
     private func content(selection: Int, scroll: ScrollIntent) -> some View {
         let rows = rows
-        // Empty history: centre one message across the panel, not in the list column.
-        if rows.isEmpty {
-            // Names the filter, so one hiding every entry doesn't read as an empty history.
+        let coordinator = core.clipboardCoordinator
+        let merged = coordinator.mergeItems
+        if rows.isEmpty, merged == nil {
             EmptyResults(text: NSLocalizedString(vm.clipboardFilter.emptyMessage, comment: "Built-in label"))
         } else {
             let selected = item(at: selection)
             HStack(spacing: 0) {
-                ClipboardList(
-                    results: rows,
-                    selectedID: selected?.id,
-                    scroll: scroll,
-                    onSelect: { item in vm.selection = rows.firstIndex(of: item) ?? 0 },
-                    onActivate: { activate(at: vm.selection) },
-                    onActions: { item in
-                        if let index = rows.firstIndex(of: item) { vm.selection = index }
-                        openActions()
-                    },
-                    onDragPayload: { core.clipboardCoordinator.dragPayload(for: $0) },
-                    onDropped: { core.paletteCoordinator.dragLanded() }
-                )
+                Group {
+                    if rows.isEmpty {
+                        EmptyResults(
+                            text: NSLocalizedString(
+                                vm.clipboardFilter.emptyMessage, comment: "Built-in label"))
+                    } else {
+                        ClipboardList(
+                            results: rows, selectedID: selected?.id,
+                            mergeOrder: merged.map { items in
+                                Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.id, $0 + 1) })
+                            },
+                            onToggleMerge: coordinator.toggleMergeItem,
+                            scroll: scroll,
+                            onSelect: { item in vm.selection = rows.firstIndex(of: item) ?? 0 },
+                            onActivate: { activate(at: vm.selection) },
+                            onActions: { item in
+                                if let index = rows.firstIndex(of: item) { vm.selection = index }
+                                openActions()
+                            },
+                            onDragPayload: { coordinator.dragPayload(for: $0) },
+                            onDropped: { core.paletteCoordinator.dragLanded() }
+                        )
+                    }
+                }
                 .frame(width: metrics.size.clipboardListWidth)
                 Rectangle()
                     .fill(Theme.Colors.separator)
                     .frame(width: 1)
-                ClipboardPreview(item: selected)
+                if let merged {
+                    ClipboardMergePreview(
+                        entries: merged, remove: coordinator.toggleMergeItem,
+                        copy: coordinator.copyMergedText, cancel: coordinator.cancelMerge)
+                } else {
+                    ClipboardPreview(item: selected)
+                }
             }
         }
     }
@@ -199,9 +219,23 @@ enum ClipboardActionsMenu {
                 core.clipboardCoordinator.pasteKeepingWindowOpen(item)
             })
         if item.kind == .text {
+            let mergeItems = core.clipboardCoordinator.mergeItems
+            let mergeAction: String
+            if let mergeItems {
+                mergeAction =
+                    mergeItems.contains(where: { $0.id == item.id })
+                    ? String(localized: "Remove from Merge")
+                    : String(localized: "Add to Merge")
+            } else {
+                mergeAction = String(localized: "Select Text to Merge")
+            }
+            items.append(
+                PopoverMenuItem(title: mergeAction, systemImage: "text.append", startsSection: true) {
+                    core.clipboardCoordinator.toggleMergeItem(item)
+                })
             items.append(
                 PopoverMenuItem(
-                    title: String(localized: "Edit Entry"), systemImage: "pencil", startsSection: true,
+                    title: String(localized: "Edit Entry"), systemImage: "pencil",
                     shortcut: "⌘E"
                 ) {
                     Task { await core.clipboardCoordinator.editClip(item) }

@@ -24,6 +24,8 @@ settings:
     CODE_SIGN_IDENTITY: "Tinycast Self-Signed"
     SWIFT_STRICT_CONCURRENCY: complete
     TINYCAST_BUNDLE_IDENTIFIER: com.tinycast.app
+    TINYCAST_TEAM_PREFIX: "$(TeamIdentifierPrefix)"
+    TINYCAST_FINDER_GROUP: "$(TINYCAST_TEAM_PREFIX)$(TINYCAST_BUNDLE_IDENTIFIER).finder"
   configs:
     Debug:
       TINYCAST_BUNDLE_IDENTIFIER: com.tinycast.app.dev
@@ -58,6 +60,9 @@ targets:
       - path: NOTICE.md
         buildPhase: resources
     dependencies:
+      - target: FinderMenuExtension
+        embed: true
+        codeSign: true
       - target: DictationHelper
         link: false
         embed: false
@@ -100,6 +105,23 @@ targets:
         # Debug is its own channel, so a local build never corrupts the installed app's state.
         Debug:
           PRODUCT_NAME: Tinycast Dev
+
+  FinderMenuExtension:
+    type: app-extension
+    platform: macOS
+    sources:
+      - FinderMenuExtension/FinderMenuExtension.swift
+      - Tinycast/Features/FinderTools/Model/FinderMenu.swift
+      - Tinycast/Features/FinderTools/Service/FinderBridge.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(TINYCAST_BUNDLE_IDENTIFIER).finder"
+        PRODUCT_NAME: FinderMenuExtension
+        SKIP_INSTALL: YES
+        INFOPLIST_FILE: FinderMenuExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FinderMenuExtension/FinderMenu.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ENABLE_DEBUG_DYLIB: NO
 
   ClipboardTextHelper:
     type: tool

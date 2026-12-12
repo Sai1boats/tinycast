@@ -11,6 +11,15 @@ struct PomodoroState: Codable, Sendable, Equatable {
     var taskName: String
     /// Optional bound LocalTodo ID; nil runs the timer in task-free Free Focus mode.
     var activeTaskID: UUID?
+    var startedAt: Date?
+    var elapsedBeforeRun: TimeInterval?
+
+    func elapsed(at now: Date, duration: TimeInterval) -> TimeInterval {
+        let carried = elapsedBeforeRun ?? max(0, duration - remaining)
+        guard isRunning, let endsAt else { return carried }
+        guard let startedAt else { return max(0, duration - endsAt.timeIntervalSince(min(now, endsAt))) }
+        return carried + max(0, min(now, endsAt).timeIntervalSince(startedAt))
+    }
 
     static func idle(now: Date, configuration: PomodoroConfiguration) -> PomodoroState {
         PomodoroState(

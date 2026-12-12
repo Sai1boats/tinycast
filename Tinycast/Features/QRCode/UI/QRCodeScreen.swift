@@ -35,7 +35,7 @@ struct QRCodeScreen: PaletteScreen {
     func actions(at selection: Int) -> PopoverMenuContent? {
         guard let entry = entry(at: selection) else { return nil }
         return PopoverMenuContent(header: entry.title, items: [
-            PopoverMenuItem(title: String(localized: "Copy Image"), systemImage: "doc.on.doc", shortcut: "⌘↵") {
+            PopoverMenuItem(title: String(localized: "Copy Preview"), systemImage: "doc.on.doc", shortcut: "⌘↵") {
                 coordinator.copy(entry)
             },
             PopoverMenuItem(title: String(localized: "Save Image…"), systemImage: "square.and.arrow.down") {

@@ -9,6 +9,7 @@ enum BackupApplier {
         var snippets = 0
         var snippetsNeedEnabling = false
         var notes = 0
+        var todos = 0
         var learning = 0
         /// Reported rather than thrown: a failure here must not abort the categories after it.
         var problems: [String] = []
@@ -37,8 +38,29 @@ enum BackupApplier {
                     String(localized: "Couldn't import snippets: \(error.localizedDescription)"))
             }
         }
+        var noteNames: [String: String] = [:]
         if categories.contains(.notes) {
-            summary.notes = await applyNotes(bundle, to: core)
+            do {
+                let directory = core.notesStore.notesDirectory
+                let restored = try await BackupNotes.restore(from: bundle, to: directory)
+                guard directory == core.notesStore.notesDirectory else { throw CocoaError(.fileWriteUnknown) }
+                noteNames = try await core.notesStore.importNotes(restored.notes)
+                summary.notes = noteNames.count
+                if restored.missing > 0 {
+                    summary.problems.append(
+                        String(localized: "\(restored.missing) images were unavailable and skipped."))
+                }
+            } catch {
+                summary.problems.append(String(localized: "Couldn’t import notes: \(error.localizedDescription)"))
+            }
+        }
+        if categories.contains(.todos) {
+            do {
+                let board = try await bundle.readTodos(noteNames: categories.contains(.notes) ? noteNames : nil)
+                summary.todos = try await core.todosCoordinator.importBoard(board)
+            } catch {
+                summary.problems.append(String(localized: "Couldn’t import tasks: \(error.localizedDescription)"))
+            }
         }
         if categories.contains(.learning) {
             summary.learning = applyLearning(bundle, to: core)
@@ -101,16 +123,6 @@ enum BackupApplier {
         let fresh = incoming.filter { !existing.contains(Pair($0.name, $0.text)) }
         guard !fresh.isEmpty else { return 0 }
         return try await core.snippetsStore.importSnippets(fresh).count
-    }
-
-    private static func applyNotes(_ bundle: BackupBundle, to core: AppCore) async -> Int {
-        let documents = bundle.documents(in: bundle.notesDirectory, extension: "md")
-        guard !documents.isEmpty else { return 0 }
-        return await core.notesStore.importNotes(
-            documents.map {
-                NotesRepository.Incoming(
-                    title: ($0.name as NSString).deletingPathExtension, source: $0.contents)
-            })
     }
 
     private static func applyLearning(_ bundle: BackupBundle, to core: AppCore) -> Int {

@@ -6,6 +6,8 @@ struct ClipboardList: View {
     @Environment(\.metrics) private var metrics
     let results: [ClipboardItem]
     let selectedID: ClipboardItem.ID?
+    let mergeOrder: [ClipboardItem.ID: Int]?
+    let onToggleMerge: (ClipboardItem) -> Void
     /// Changes only when the list should scroll, so mouse selection never yanks it.
     let scroll: ScrollIntent
     let onSelect: (ClipboardItem) -> Void
@@ -60,24 +62,12 @@ struct ClipboardList: View {
                         case .header(let title):
                             SectionHeader(title: title, isFirst: row.id == rows.first?.id)
                         case .item(let item, let slot):
-                            ClipboardRow(
-                                item: item, selected: item.id == selectedID,
-                                imageURL: store.imageURL(for: item),
-                                ownsImage: store.ownsImage(of: item), slot: slot
-                            )
-                            .selectionFrame(item.id == selectedID)
-                            .contentShape(Rectangle())
-                            // The light catcher: `.contextMenu` stalls.
-                            .onRightClick { onActions(item) }
-                            .onRowClick(
-                                select: { onSelect(item) },
-                                activate: {
-                                    onSelect(item)
-                                    onActivate()
-                                },
-                                drag: RowDrag(
-                                    item: { onDragPayload(item)?.dragItem }, dropped: onDropped)
-                            )
+                            HStack(spacing: metrics.spacing.xs) {
+                                rowContent(item, slot: slot)
+                                if let mergeOrder, item.kind == .text {
+                                    mergeButton(item, number: mergeOrder[item.id])
+                                }
+                            }
                         }
                     }
                 }
@@ -93,6 +83,43 @@ struct ClipboardList: View {
             .scrollFollowsSelection(
                 scroll, row: selectedID?.uuidString, atOrigin: firstRowSelected, proxy: proxy)
         }
+    }
+
+    private func rowContent(_ item: ClipboardItem, slot: Character?) -> some View {
+        ClipboardRow(
+            item: item, selected: item.id == selectedID, imageURL: store.imageURL(for: item),
+            ownsImage: store.ownsImage(of: item), slot: slot
+        )
+        .selectionFrame(item.id == selectedID)
+        .contentShape(Rectangle())
+        .onRightClick { onActions(item) }
+        .onRowClick(
+            select: { onSelect(item) },
+            activate: {
+                onSelect(item)
+                onActivate()
+            },
+            drag: RowDrag(item: { onDragPayload(item)?.dragItem }, dropped: onDropped))
+    }
+
+    private func mergeButton(_ item: ClipboardItem, number: Int?) -> some View {
+        let title = number == nil ? String(localized: "Add to Merge") : String(localized: "Remove from Merge")
+        return BarButton(isCompact: true, action: { onToggleMerge(item) }) {
+            Group {
+                if let number {
+                    Text(number, format: .number)
+                        .monospacedDigit()
+                } else {
+                    SymbolImage(name: "plus.circle", size: metrics.size.resultRowIcon)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
+        }
+        .foregroundStyle(Theme.Colors.textSecondary)
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityValue(number.map { $0.formatted(.number) } ?? "")
     }
 }
 

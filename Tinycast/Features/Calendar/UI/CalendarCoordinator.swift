@@ -16,6 +16,7 @@ final class CalendarCoordinator {
     @ObservationIgnored private lazy var cameraPreview = CameraPreviewController()
 
     @ObservationIgnored private var paletteVisible = false
+    @ObservationIgnored private var dashboardVisible = false
     /// When auto join was last armed; a meeting already under way then is never joined.
     @ObservationIgnored private var armedAt = Date.distantFuture
     /// Auto joined this launch, so a meeting opens itself at most once.
@@ -141,7 +142,7 @@ final class CalendarCoordinator {
         guard enabled else {
             cancelEventEditing()
             store.stop()
-            clock.stop()
+            applyClock()
             publishEntries()
             refreshMenuBarEvent()
             return
@@ -162,13 +163,18 @@ final class CalendarCoordinator {
         store.span = settings.calendarSpan
     }
 
-    /// The clock runs while something is watching it. With all three off an idle Mac owns no timer.
+    func setDashboardVisible(_ visible: Bool) {
+        dashboardVisible = visible
+        if visible && settings.calendarEnabled { store.reload() }
+        applyClock()
+    }
+
     func applyClock() {
         armAutoJoin()
         let watched =
             paletteVisible || settings.calendarMenuBarDisplay != .disabled
             || settings.autoJoinMeetings
-        guard settings.calendarEnabled, watched else {
+        guard dashboardVisible || (settings.calendarEnabled && watched) else {
             clock.stop()
             return
         }
@@ -187,6 +193,7 @@ final class CalendarCoordinator {
 
     /// An event ending changes nothing in EventKit, so the republish is what drops it.
     private func minuteDidPass() {
+        guard settings.calendarEnabled else { return }
         store.reloadIfStale(now: clock.now)
         publishEntries()
         refreshMenuBarEvent()

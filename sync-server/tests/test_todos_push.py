@@ -123,6 +123,86 @@ def test_reminders_and_focus_dedup(client,runtime,subscription,monkeypatch):
     assert len(deliveries)==3
 
 
+def test_custom_focus_resume_across_midnight_and_long_break(client,runtime,subscription,monkeypatch):
+    path=API+"pomodoro"
+    client.post(API+"push/subscribe",json=subscription)
+    deliveries=[]
+    monkeypatch.setattr(push,"webpush",lambda **kw:deliveries.append(json.loads(kw["data"])))
+    save(client,[item()])
+    config=dict(focusMinutes=10,shortBreakMinutes=2,longBreakMinutes=7,longBreakEvery=2)
+    paused=dict(activeTaskID=A,activeTaskTitle="Task",phaseKind="focus",configuration=config,
+                cycleIndex=1,remainingSeconds=420,elapsedSeconds=180,statsDate="2080-06-01",
+                todayCount=8,todayFocusSeconds=9180,todayMinutes=153,timeZone="Asia/Shanghai",
+                revision=0,mutationID=str(uuid4()))
+    paused=client.put(path,json=paused).json()
+    assert paused["remainingSeconds"]==420 and not paused["isRunning"]
+    resumed={**paused,"isRunning":True,"startedAt":"2080-06-01T15:56:00Z","statsThrough":"2080-06-01T15:56:00Z",
+             "endsAt":"2080-06-01T16:03:00Z","mutationID":str(uuid4())}
+    running=client.put(path,json=resumed).json()
+    assert running["revision"]==2
+    tick=lambda at:asyncio.run(runtime.push.tick(instant(at)))
+    tick("2080-06-01T16:04:00Z")
+    settled=client.get(path).json()
+    assert settled["phaseKind"]=="longBreak" and settled["remainingSeconds"]==420 and not settled["isRunning"]
+    assert settled["cycleIndex"]==2 and settled["statsDate"]=="2080-06-02"
+    assert (settled["todayCount"],settled["todayFocusSeconds"],settled["todayMinutes"])==(1,180,3)
+    board=client.get(TODOS).json()
+    assert (board["items"][0]["completedPomodoros"],board["items"][0]["focusedMinutes"])==(1,10)
+    assert client.put(path,json=running).json()==settled
+    tick("2080-06-01T16:05:00Z")
+    assert client.get(TODOS).json()==board
+
+    rest={**settled,"isRunning":True,"startedAt":"2080-06-01T16:04:00Z","endsAt":"2080-06-01T16:11:00Z",
+          "mutationID":str(uuid4())}
+    client.put(path,json=rest).raise_for_status()
+    tick("2080-06-01T16:12:00Z")
+    tick("2080-06-01T16:13:00Z")
+    after=client.get(path).json()
+    assert after["phaseKind"]=="focus" and after["remainingSeconds"]==600 and not after["isRunning"]
+    assert after["cycleIndex"]==0 and after["todayCount"]==1 and after["todayMinutes"]==3
+    assert client.get(TODOS).json()==board
+    assert [p["title"] for p in deliveries]==["番茄专注已完成","番茄休息已结束"]
+    assert deliveries[1]["data"]=={"url":"/"}
+
+
+def test_focus_settles_before_stale_pause_without_recounting_shared_seconds(client,runtime):
+    path=API+"pomodoro"
+    save(client,[item()])
+    config=dict(focusMinutes=5)
+    edit=dict(activeTaskID=A,phaseKind="focus",configuration=config,isRunning=True,
+              startedAt="2080-06-01T11:00:00Z",endsAt="2080-06-01T11:02:00Z",elapsedSeconds=480,
+              todayFocusSeconds=540,statsThrough="2080-06-01T11:01:00Z",statsDate="2080-06-01",
+              revision=0,mutationID=str(uuid4()))
+    running=client.put(path,json=edit).json()
+    pause={**running,"isRunning":False,"endsAt":None,"remainingSeconds":0,"mutationID":str(uuid4())}
+    from server.models import Pomodoro
+    current,_=runtime.store.transaction(runtime.push.edit_pomodoro,Pomodoro.model_validate(pause).record(),
+                                        instant("2080-06-01T11:03:00Z"))
+    assert current["phaseKind"]=="shortBreak" and current["todayMinutes"]==10
+    assert client.get(TODOS).json()["items"][0]["focusedMinutes"]==10
+
+
+def test_planned_child_and_note_link_round_trip_and_privacy(client,runtime):
+    day="2028-02-29"
+    state=save(client,[item(),item(B,parentID=A,plannedDay=day,sourceNote="讨论.md")]).json()
+    assert state["items"][1]["plannedDay"]==day and "reminder" not in state["items"][1]
+    assert state["items"][1]["sourceNote"]=="讨论.md"
+    redacted=client.get(TODOS+"?include_note_links=false").json()
+    assert "sourceNote" not in redacted["items"][1]
+    old_edit=save(client,[item(),item(B,parentID=A,title="Edited by an older PWA")],base_revision=1).json()
+    assert old_edit["items"][1]["plannedDay"]==day and old_edit["items"][1]["sourceNote"]=="讨论.md"
+    private=client.put(TODOS+"?include_note_links=false",
+                       json={"projects":[],"items":[item(),item(B,parentID=A,sourceNote="私有.md")]}).json()
+    assert "sourceNote" not in private["items"][1]
+    assert client.get(TODOS).json()["items"][1]["sourceNote"]=="讨论.md"
+    assert save(client,[item(),item(B,parentID=A,plannedDay="2027-02-29")]).status_code==422
+    assert save(client,[item(),item(B,parentID=A,sourceNote="../notes/private.md")]).status_code==422
+    settled=save(client,[item(),item(B,parentID=A,plannedDay=None,sourceNote=None)]).json()
+    assert "plannedDay" not in settled["items"][1] and "sourceNote" not in settled["items"][1]
+    asyncio.run(runtime.push.tick(instant("2080-06-01T11:03:00Z")))
+    assert runtime.store.db.execute("SELECT COUNT(*) FROM reminder_history").fetchone()[0]==0
+
+
 def test_retry_transient_push(client,runtime,subscription,monkeypatch):
     client.post(API+"push/subscribe",json=subscription)
     save(client,[item(reminder=0)])

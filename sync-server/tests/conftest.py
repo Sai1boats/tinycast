@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def runtime(tmp_path, monkeypatch):
     monkeypatch.setenv("TINYCAST_CONFIG_FILE", str(tmp_path / "etc/config.json"))
     monkeypatch.setenv("TINYCAST_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("TINYCAST_TLS_DIR", str(tmp_path / "etc/tls"))
+    monkeypatch.delenv("TINYCAST_TLS_CERT", raising=False)
+    monkeypatch.delenv("TINYCAST_TLS_KEY", raising=False)
     monkeypatch.delenv("TINYCAST_NO_TLS", raising=False)
     service = Runtime(Config.load())
     yield service
@@ -64,8 +67,12 @@ def servers(tmp_path):
                 probe.bind(("127.0.0.1", port))
         config = tmp_path / "config.json"
         env = {**os.environ, "TINYCAST_DATA_DIR":str(tmp_path / "data"), "TINYCAST_CONFIG_FILE":str(config),
-               "TINYCAST_NO_TLS":"0" if tls else "1", "PYTHONUNBUFFERED":"1"}
-        proc = subprocess.Popen([sys.executable,"-m","server.main"], cwd=ROOT, env=env)
+               "TINYCAST_TLS_DIR":str(tmp_path / "tls"), "TINYCAST_NO_TLS":"0" if tls else "1",
+               "PYTHONUNBUFFERED":"1"}
+        for key in ("TINYCAST_TLS_CERT", "TINYCAST_TLS_KEY"):
+            env.pop(key, None)
+        launch = "import asyncio; from server.main import main; asyncio.run(main('127.0.0.1'))"
+        proc = subprocess.Popen([sys.executable,"-c",launch], cwd=ROOT, env=env)
         try:
             for _ in range(150):
                 if proc.poll() is not None:

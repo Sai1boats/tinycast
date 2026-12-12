@@ -69,6 +69,35 @@ enum TodoReminderPreset: CaseIterable, Sendable {
     }
 }
 
+enum TodoPlannedDay {
+    static func key(for date: Date, calendar: Calendar) -> String {
+        let parts = gregorian(in: calendar).dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    static func date(for key: String, calendar: Calendar) -> Date? {
+        guard key.utf8.count == 10 else { return nil }
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, parts[0] > 0 else { return nil }
+        let date = gregorian(in: calendar).date(from: DateComponents(
+            year: parts[0], month: parts[1], day: parts[2], hour: 12
+        ))
+        return date.flatMap { Self.key(for: $0, calendar: calendar) == key ? $0 : nil }
+    }
+
+    static func isValid(_ key: String) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return date(for: key, calendar: calendar) != nil
+    }
+
+    private static func gregorian(in calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+}
+
 enum TodoProjectPalette {
     static let hexes = ["#38BDF8", "#A78BFA", "#34D399", "#FBBF24", "#FB7185", "#60A5FA"]
 
@@ -86,6 +115,8 @@ struct LocalTodo: Identifiable, Codable, Equatable, Sendable {
     var project: String?
     var parentID: UUID?
     var reminder: Date?
+    var plannedDay: String?
+    var sourceNote: String?
     var notes: String?
     var priority: TodoPriority?
     var estimatedPomodoros: Int?
@@ -99,6 +130,8 @@ struct LocalTodo: Identifiable, Codable, Equatable, Sendable {
         project: String?,
         parentID: UUID?,
         reminder: Date?,
+        plannedDay: String? = nil,
+        sourceNote: String? = nil,
         notes: String? = nil,
         priority: TodoPriority? = nil,
         estimatedPomodoros: Int? = nil,
@@ -111,6 +144,8 @@ struct LocalTodo: Identifiable, Codable, Equatable, Sendable {
         self.project = project
         self.parentID = parentID
         self.reminder = reminder
+        self.plannedDay = plannedDay
+        self.sourceNote = sourceNote
         self.notes = notes
         self.priority = priority
         self.estimatedPomodoros = estimatedPomodoros
@@ -122,6 +157,13 @@ struct LocalTodo: Identifiable, Codable, Equatable, Sendable {
     var effectiveEstimatedPomodoros: Int { max(0, estimatedPomodoros ?? 0) }
     var effectiveCompletedPomodoros: Int { max(0, completedPomodoros ?? 0) }
     var effectiveFocusedMinutes: Int { max(0, focusedMinutes ?? 0) }
+
+    static func noteFilename(_ value: String?) -> String? {
+        guard let value, !value.isEmpty, value != ".", value != "..",
+            !value.contains("/"), !value.contains("\\"), !value.contains("\0")
+        else { return nil }
+        return value
+    }
 }
 
 struct TodoBoard: Codable, Equatable, Sendable {
@@ -146,7 +188,10 @@ struct TodoBoard: Codable, Equatable, Sendable {
         guard names.count == projects.count, ids.count == items.count,
             projects.allSatisfy({ !$0.isEmpty }),
             items.allSatisfy({ item in
-                guard !item.title.isEmpty, item.project.map(names.contains) ?? true else { return false }
+                guard !item.title.isEmpty, item.project.map(names.contains) ?? true,
+                    item.plannedDay.map(TodoPlannedDay.isValid) ?? true,
+                    item.sourceNote == LocalTodo.noteFilename(item.sourceNote)
+                else { return false }
                 guard let parentID = item.parentID else { return true }
                 guard let parent = roots[parentID]?.first else { return false }
                 return parent.project == item.project && (!parent.isCompleted || item.isCompleted)
@@ -154,85 +199,33 @@ struct TodoBoard: Codable, Equatable, Sendable {
         else { throw CocoaError(.fileReadCorruptFile) }
         return self
     }
-}
 
-enum TodoListFilter {
-    static func rootItems(
-        in items: [LocalTodo],
-        scope: TodoViewScope,
-        query: String,
-        sort: TodoSortOrder,
-        now: Date,
-        calendar: Calendar
-    ) -> [LocalTodo] {
-        let endOfToday = endOfDay(for: now, calendar: calendar)
-        var roots = items.filter { item in
-            guard item.parentID == nil else { return false }
-            return matchesScope(item, scope: scope, endOfToday: endOfToday)
+    mutating func mergeBackup(_ incoming: Self) -> Int {
+        let existingIDs = Set(items.map(\.id))
+        let existingProjects = Set(projects)
+        let newProjects = incoming.projects.filter { !existingProjects.contains($0) }
+        projects.append(contentsOf: newProjects)
+        for name in newProjects {
+            if let color = incoming.projectColors?[name] {
+                var colors = projectColors ?? [:]
+                colors[name] = color
+                projectColors = colors
+            }
         }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            roots = roots.filter { root in
-                if root.title.localizedStandardContains(trimmed) { return true }
-                if let notes = root.notes, notes.localizedStandardContains(trimmed) { return true }
-                return items.contains {
-                    $0.parentID == root.id && $0.title.localizedStandardContains(trimmed)
+        let added = incoming.items.filter { !existingIDs.contains($0.id) }
+        let roots = Dictionary(uniqueKeysWithValues: (items + added)
+            .filter { $0.parentID == nil }.map { ($0.id, $0) })
+        for var item in added {
+            if let parentID = item.parentID {
+                if let parent = roots[parentID] {
+                    item.project = parent.project
+                    if parent.isCompleted { item.isCompleted = true }
+                } else {
+                    item.parentID = nil
                 }
             }
+            items.append(item)
         }
-        switch sort {
-        case .manual:
-            return roots
-        case .reminder:
-            return roots.sorted { lhs, rhs in
-                switch (lhs.reminder, rhs.reminder) {
-                case let (left?, right?) where left != right: return left < right
-                case (.some, .none): return true
-                case (.none, .some): return false
-                default: return false
-                }
-            }
-        case .priority:
-            return roots.sorted {
-                $0.effectivePriority.sortRank < $1.effectivePriority.sortRank
-            }
-        }
-    }
-
-    static func openCount(
-        for scope: TodoViewScope,
-        in items: [LocalTodo],
-        now: Date,
-        calendar: Calendar
-    ) -> Int {
-        let endOfToday = endOfDay(for: now, calendar: calendar)
-        return items.count { item in
-            item.parentID == nil && !item.isCompleted
-                && matchesScope(item, scope: scope, endOfToday: endOfToday)
-        }
-    }
-
-    static func isOverdueReminder(_ item: LocalTodo, now: Date) -> Bool {
-        guard !item.isCompleted, let reminder = item.reminder else { return false }
-        return reminder < now
-    }
-
-    private static func matchesScope(
-        _ item: LocalTodo, scope: TodoViewScope, endOfToday: Date
-    ) -> Bool {
-        switch scope {
-        case .inbox: return item.project == nil
-        case .today:
-            guard let reminder = item.reminder else { return false }
-            return reminder <= endOfToday
-        case .scheduled: return item.reminder != nil
-        case .all: return true
-        case .project(let name): return item.project == name
-        }
-    }
-
-    private static func endOfDay(for date: Date, calendar: Calendar) -> Date {
-        let start = calendar.startOfDay(for: date)
-        return calendar.date(byAdding: DateComponents(day: 1, second: -1), to: start) ?? date
+        return added.count
     }
 }

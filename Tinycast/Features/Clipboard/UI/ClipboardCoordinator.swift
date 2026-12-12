@@ -1,6 +1,7 @@
 import AppKit
+import Observation
 
-@MainActor
+@MainActor @Observable
 final class ClipboardCoordinator {
     private let clipboardStore: ClipboardStore
     private let clipboardManager: ClipboardManager
@@ -14,6 +15,8 @@ final class ClipboardCoordinator {
     /// One Copy Text at a time: a newer trigger cancels the helper an older one is waiting on.
     private var textTask: Task<Void, Never>?
     private var pasteSequence: PasteSequence?
+    private var mergeSession: UUID?
+    private var mergeIDs: [ClipboardItem.ID] = []
 
     init(
         clipboardStore: ClipboardStore,
@@ -201,6 +204,45 @@ final class ClipboardCoordinator {
         clipboardStore.open()
         clipboardStore.clearAll()
         if !settings.clipboardEnabled { clipboardStore.close() }
+    }
+
+    var mergeItems: [ClipboardItem]? {
+        guard palette.isVisible, palette.mode == .clipboard, mergeSession == palette.resetToken else {
+            return nil
+        }
+        let items = Dictionary(uniqueKeysWithValues: clipboardStore.items.map { ($0.id, $0) })
+        return mergeIDs.compactMap { items[$0] }
+    }
+
+    func toggleMergeItem(_ item: ClipboardItem) {
+        guard palette.isVisible, palette.mode == .clipboard, item.kind == .text, item.text != nil else {
+            return
+        }
+        if mergeSession != palette.resetToken {
+            mergeIDs = []
+            mergeSession = palette.resetToken
+        }
+        if let index = mergeIDs.firstIndex(of: item.id) {
+            mergeIDs.remove(at: index)
+        } else {
+            mergeIDs.append(item.id)
+        }
+    }
+
+    func cancelMerge() {
+        mergeSession = nil
+        mergeIDs = []
+    }
+
+    func copyMergedText() {
+        clipboardManager.prepareForTinycastPasteboardMutation()
+        guard let texts = mergeItems?.compactMap(\.text), texts.count >= 2 else { return }
+        guard Paster.copyPlainText(texts.joined(separator: "\n")) else {
+            core.showMessage(String(localized: "Couldn’t copy the merged text."), tone: .danger)
+            return
+        }
+        cancelMerge()
+        paletteCoordinator.hidePalette(restoreFocus: true)
     }
 
     func copyToClipboard(_ item: ClipboardItem) {

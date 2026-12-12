@@ -130,7 +130,10 @@ struct HotKeyDispatchTest {
         let center = HotKeyCenter.current!
         var refused: Set<HotKeyAction> = []
         manager.allowsAction = { !refused.contains($0) }
+        let workflowID = UUID()
+        let workflow = HotKeyAction.workflow(id: workflowID)
         let actions: [HotKeyAction] = [
+            workflow,
             .command(.sample), .customCommand(id: UUID()), .windowCommand(id: .sample),
             .windowLayout(id: UUID()), .windowRoom(id: UUID()), .customWindowSize(id: UUID()),
             .quicklink(id: UUID()), .quickAction(id: UUID()), .appleShortcut(id: UUID()),
@@ -179,5 +182,13 @@ struct HotKeyDispatchTest {
         snippetsLoaded = true
         relaunched.applyAllowance()
         check("snippet registers once loaded", relaunchedCenter.entries[snippet.defaultsKey] != nil)
+        var activated: UUID?
+        relaunched.onRunWorkflow = { activated = $0 }
+        relaunched.removeWorkflowBindings(keeping: [workflowID])
+        relaunchedCenter.entries[workflow.defaultsKey]?.onKeyDown(0)
+        check("workflow survives relaunch", activated == workflowID)
+        relaunched.removeWorkflowBindings(keeping: [])
+        check("deleting a workflow removes registration", relaunchedCenter.entries[workflow.defaultsKey] == nil)
+        check("deleting a workflow removes binding", relaunched.binding(for: workflow) == nil)
     }
 }

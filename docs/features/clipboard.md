@@ -558,3 +558,16 @@ any other Tinycast paste.
 `pasteInPlace` writes the pasteboard at once and posts ⌘V 50ms later, and the target reads the
 pasteboard only when it handles that ⌘V. A press inside that gap would swap the pasteboard first:
 one entry pasted twice, another skipped. A queue would replay a held shortcut as a burst.
+
+## Merge clipboard text
+
+Choose **Select Text to Merge** from a text entry's Actions menu. The selected entry starts the
+queue. Use **Add to Merge** or the plus button on another text row to append it. The numbered
+preview shows the copy order and lets you remove any entry. Searching and changing the type
+filter leave the queue intact.
+
+**Copy Merged Text** is available with two or more text entries. It copies the current contents
+with a newline between entries. The combined text is a new copy and the source entries retain their
+positions and pin state. A removed history entry leaves the queue. **Cancel** and closing the
+palette discard the selection. Return and the individual paste and copy actions keep their usual
+behaviour throughout.

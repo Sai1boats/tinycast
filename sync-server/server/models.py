@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -53,6 +53,8 @@ class Item(Model):
     project: str | None = None
     parentID: UUID | None = None
     reminder: float | str | None = None
+    plannedDay: str | None = None
+    sourceNote: str | None = None
     notes: str | None = None
     priority: Literal["none", "low", "medium", "high"] | None = None
     estimatedPomodoros: int | None = None
@@ -67,6 +69,20 @@ class Item(Model):
             return None
         date = instant(value)
         return value if isinstance(value, (float, int)) else date.timestamp() - REFERENCE
+
+    @field_validator("plannedDay")
+    @classmethod
+    def planned_date(cls, value):
+        if value is not None and date.fromisoformat(value).isoformat() != value:
+            raise ValueError("expected YYYY-MM-DD")
+        return value
+
+    @field_validator("sourceNote")
+    @classmethod
+    def note_filename(cls, value):
+        if value is not None and (value in ("", ".", "..") or any(c in value for c in "/\\\0")):
+            raise ValueError("expected a note filename")
+        return value
 
     @field_validator("updatedAt")
     @classmethod
@@ -107,6 +123,13 @@ class BoardEdit(Model):
         return self
 
 
+class PomodoroConfiguration(Model):
+    focusMinutes: int = Field(default=25, ge=1, le=180)
+    shortBreakMinutes: int = Field(default=5, ge=1, le=60)
+    longBreakMinutes: int = Field(default=15, ge=1, le=60)
+    longBreakEvery: int = Field(default=4, ge=1, le=12)
+
+
 class Pomodoro(Model):
     activeTaskID: UUID | None = None
     activeTaskTitle: str = ""
@@ -115,11 +138,19 @@ class Pomodoro(Model):
     isRunning: bool = False
     todayCount: int = Field(default=0, ge=0)
     todayMinutes: int = Field(default=0, ge=0)
+    todayFocusSeconds: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     notifiedForEndsAt: str | float | None = None
-    remainingSeconds: int = Field(default=1500, ge=0)
+    completedPhaseKind: Literal["focus", "shortBreak", "longBreak"] | None = None
+    remainingSeconds: float | None = Field(default=None, ge=0, le=10800, allow_inf_nan=False)
     statsDate: str | None = None
-
     timeZone: str = "UTC"
+    configuration: PomodoroConfiguration = Field(default_factory=PomodoroConfiguration)
+    cycleIndex: int = Field(default=0, ge=0, le=12)
+    startedAt: str | float | None = None
+    elapsedSeconds: float = Field(default=0, ge=0, le=10800, allow_inf_nan=False)
+    statsThrough: str | float | None = None
+    revision: int | None = Field(default=None, ge=0)
+    mutationID: UUID | None = None
 
     @field_validator("timeZone")
     @classmethod
@@ -130,7 +161,7 @@ class Pomodoro(Model):
             raise ValueError("unknown time zone") from exc
         return value
 
-    @field_validator("endsAt", "notifiedForEndsAt")
+    @field_validator("endsAt", "notifiedForEndsAt", "startedAt", "statsThrough")
     @classmethod
     def timestamp(cls, value):
         return None if value is None else iso(value)
@@ -139,12 +170,21 @@ class Pomodoro(Model):
     def check_end(self):
         if self.isRunning and not self.endsAt:
             raise ValueError("running session needs endsAt")
+        if self.isRunning and self.startedAt and self.startedAt > self.endsAt:
+            raise ValueError("running session starts after endsAt")
         return self
 
     def record(self):
         result = self.model_dump(mode="json")
         if result["activeTaskID"]:
             result["activeTaskID"] = result["activeTaskID"].upper()
+        if result["phaseKind"] == "break":
+            result["phaseKind"] = "shortBreak"
+        duration = result["configuration"][result["phaseKind"] + "Minutes"] * 60
+        if result["remainingSeconds"] is None:
+            result["remainingSeconds"] = duration
+        if result["todayFocusSeconds"] is None:
+            result["todayFocusSeconds"] = result["todayMinutes"] * 60
         return result
 
 

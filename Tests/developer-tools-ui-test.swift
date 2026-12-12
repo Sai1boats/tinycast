@@ -211,7 +211,8 @@ struct DeveloperToolsUITests {
         try await Task.sleep(for: .milliseconds(30))
         root.layoutSubtreeIfNeeded()
         try snapshot(root, name: "jwt-clipboard-suggestion")
-        coordinator.acceptClipboardSuggestion(for: .jwt)
+        guard let jwtSuggestion = coordinator.clipboardSuggestions[.jwt] else { preconditionFailure("Missing JWT offer") }
+        coordinator.acceptClipboardSuggestion(jwtSuggestion, for: .jwt)
         let session = coordinator.developerSession(for: .jwt)
         try await settled(session)
         precondition(session.input == token && session.jwt?.payload.contains("sub") == true, "Load inspects it")
@@ -223,6 +224,7 @@ struct DeveloperToolsUITests {
         coordinator.checkClipboard(for: .jwt)
         precondition(coordinator.clipboardSuggestions[.jwt] == nil, "JSON is not offered to the JWT window")
         coordinator.show(.json)
+        coordinator.jsonInput = #"{"draft":true}"#
         let previousInput = coordinator.jsonInput
         precondition(coordinator.clipboardSuggestions[.json] != nil)
         coordinator.declineClipboardSuggestion(for: .json)
@@ -231,10 +233,18 @@ struct DeveloperToolsUITests {
                      "a dismissed copy stays dismissed until the clipboard changes")
         UtilityClipboard.changeCount += 1
         coordinator.checkClipboard(for: .json)
-        precondition(coordinator.clipboardSuggestions[.json] != nil, "a new copy is offered again")
-        UtilityClipboard.stored = nil
-        coordinator.acceptClipboardSuggestion(for: .json)
-        precondition(coordinator.jsonInput == previousInput, "a clipboard that changed since the offer loads nothing")
+        guard let jsonSuggestion = coordinator.clipboardSuggestions[.json] else { preconditionFailure("Missing JSON offer") }
+        let newJSON = #"{"new":[3,4]}"#
+        UtilityClipboard.stored = newJSON
+        UtilityClipboard.changeCount += 1
+        coordinator.acceptClipboardSuggestion(jsonSuggestion, for: .json)
+        precondition(coordinator.jsonInput == previousInput, "a new copy of the same kind cannot fulfill an old offer")
+        guard let newSuggestion = coordinator.clipboardSuggestions[.json] else {
+            preconditionFailure("The newer copy should be offered")
+        }
+        precondition(newSuggestion.change == UtilityClipboard.changeCount)
+        coordinator.acceptClipboardSuggestion(newSuggestion, for: .json)
+        precondition(coordinator.jsonInput == newJSON, "a fresh confirmation loads the newer copy")
         coordinator.close()
         try await Task.sleep(for: .milliseconds(50))
         coordinator.show(.json, input: #"{"a":1}"#)
@@ -242,8 +252,61 @@ struct DeveloperToolsUITests {
         while coordinator.jsonBusy, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(1)) }
         precondition(coordinator.jsonOutput == "{\n  \"a\": 1\n}",
                      "launcher input opens already formatted, got \(coordinator.jsonOutput.debugDescription)")
+        try await timestampClipboard(coordinator)
+        try await launcherCodecInput(coordinator)
         coordinator.close()
         print("Clipboard suggestions offer, load, dismiss and launcher input passed")
+    }
+
+    static func launcherCodecInput(_ coordinator: UtilityCoordinator) async throws {
+        let address = "https://example.com/a%20b"
+        coordinator.showURLInput(address)
+        let url = coordinator.developerSession(for: .urlCodec)
+        precondition(url.input == address && url.output.isEmpty && !url.isBusy)
+        coordinator.show(.urlCodec, input: "A%20B")
+        try await settled(url)
+        precondition(url.output == "A B")
+
+        coordinator.show(.base64, input: "aGVsbG8gd29ybGQh")
+        let base64 = coordinator.developerSession(for: .base64)
+        try await settled(base64)
+        precondition(base64.output == "hello world!")
+    }
+
+    static func timestampClipboard(_ coordinator: UtilityCoordinator) async throws {
+        coordinator.timestampUnit = .milliseconds
+        coordinator.timestampInput = "1791849600"
+        coordinator.convertTimestamp(fromDate: false)
+        precondition(coordinator.timestampResult?.utcDate.hasPrefix("1970") == true, "manual units take precedence")
+        coordinator.timestampInput = "123"
+        UtilityClipboard.stored = "1791849600"
+        UtilityClipboard.changeCount += 1
+        coordinator.show(.timestamp)
+        guard let seconds = coordinator.clipboardSuggestions[.timestamp] else {
+            preconditionFailure("Missing timestamp offer")
+        }
+        precondition(seconds.timestampUnit == .seconds)
+        precondition(coordinator.timestampInput == "123" && coordinator.timestampUnit == .milliseconds)
+        let title = NSLocalizedString(UtilityTool.timestamp.title, comment: "Utility title")
+        if let root = NSApp.windows.first(where: { $0.title == title })?.contentView {
+            try await Task.sleep(for: .milliseconds(30))
+            root.layoutSubtreeIfNeeded()
+            try snapshot(root, name: "timestamp-clipboard-suggestion")
+        }
+        coordinator.acceptClipboardSuggestion(seconds, for: .timestamp)
+        precondition(coordinator.timestampUnit == .seconds && coordinator.timestampInput == "1791849600")
+        precondition(coordinator.timestampResult?.utcDate.hasPrefix("2026") == true)
+
+        UtilityClipboard.stored = "1791849600000"
+        UtilityClipboard.changeCount += 1
+        coordinator.checkClipboard(for: .timestamp)
+        guard let milliseconds = coordinator.clipboardSuggestions[.timestamp] else {
+            preconditionFailure("Missing millisecond timestamp offer")
+        }
+        precondition(milliseconds.timestampUnit == .milliseconds)
+        coordinator.acceptClipboardSuggestion(milliseconds, for: .timestamp)
+        precondition(coordinator.timestampUnit == .milliseconds)
+        precondition(coordinator.timestampResult?.seconds == "1791849600")
     }
 
     static func settled(_ session: DeveloperToolSession) async throws {

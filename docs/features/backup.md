@@ -3,8 +3,8 @@
 Export and import of Tinycast's own data as a single `.tinycast` file, plus the entry point for
 importing a Raycast export. The feature lives in `Features/Backup/`.
 
-A backup carries five independently selectable categories, ticked on export and again on import:
-**Settings & Shortcuts**, **Clipboard History**, **Snippets**, **Notes** and **Launcher Learning**.
+A backup carries six independently selectable categories, ticked on export and again on import:
+**Settings & Shortcuts**, **Clipboard History**, **Snippets**, **Notes**, **Local Todos** and **Launcher Learning**.
 
 ## Invariants
 
@@ -67,14 +67,16 @@ settings.json              SettingsBackup, exactly as it encoded before
 clipboard/items.jsonl      one clip per line
 clipboard/images/<uuid>.png
 snippets/<name>.md         copied verbatim
-notes/<name>.md            copied verbatim
+notes/<name>.md            Markdown with local attachment references
+notes/assets/...           referenced images only
+todos/board.json           projects, colors, tasks and subtasks
 learning/{ranking,emoji,calculator}.json
 ```
 
 A category the user didn't tick has no key in `counts` and no files in the archive, which is how the
 import picker greys a row out instead of importing nothing and saying nothing.
 
-**Clipboard history is JSONL, everything else is JSON.** A single JSON array of 200,000 clips has to be
+**Clipboard history is JSONL.** A single JSON array of 200,000 clips has to be
 built in memory to encode and again to decode; a line per clip is one small encode through an open
 `FileHandle` on the way out and one mapped read on the way back. Splitting on `\n` is legal precisely
 because a newline inside a clip is escaped as `\n` by the encoder and can never appear raw —
@@ -89,8 +91,7 @@ payload and are already compressed.
 **Extraction is filtered, not trusted.** `BackupArchive.open` passes an `ArchiveHeader.EntryFilter`
 that returns `.skip` for any entry whose path is absolute or contains `..`, and then refuses an extract
 holding a symbolic link — a link entry names no `..` at all, so the path filter passes it, and reading
-through one would leave the tree the caller chose. Composing resolves a link for the same reason, so a
-symlinked note travels as a file. `backup-archive-test` builds both hostile archives header-by-header
+through one would leave the tree the caller chose. Export skips symlinked notes and refuses symbolic links in image paths. `backup-archive-test` builds both hostile archives header-by-header
 and asserts nothing escapes.
 
 **Staging lives in `Caches`, not `temporaryDirectory`.** It has to sit on the same volume as
@@ -123,7 +124,7 @@ Applying an import writes through `AppSettings` like any other change, so featur
 the launcher through the normal observation path. An import reports a summary of what it applied — it is
 not silent, because a settings file that quietly changes hotkeys is hostile.
 
-Per category:
+The launcher previews every included category before confirmation. The Settings pane also lets\nyou choose individual categories.\n\nPer category:
 
 - **Settings** merge field by field, and a file carrying custom commands or their shortcuts still hits
   `confirmExecutableImport` first.
@@ -134,8 +135,16 @@ Per category:
   `imagesDir` is one retention can ever reclaim, which is why the blob moves there before the row lands.
 - **Snippets** merge through `importSnippets`, deduped on name and body so importing the same file
   twice doesn't leave a second copy of everything. Importing snippets does not enable snippets.
-- **Notes** land as new files through `NotesRepository.importNotes`, which suffixes a title that is
-  already taken rather than overwriting it.
+- **Notes** land as new files through `NotesRepository.importNotes`, suffixing an occupied name.
+  Export first flushes the active editor and stops on an unresolved conflict. The backup uses
+  `NoteAssetLinks` to ignore code examples and copies referenced local images once per digest.
+  Restore validates image data, reuses identical bytes and rewrites affected links when a name
+  is taken. Both operations report missing images.
+- **Local Todos** carries the validated board with fractional reminder times. The picker previews
+  the task count. Import preserves existing task IDs and project colors, reconciles children with
+  their local parent and schedules reminders only with existing permission. A file with no task
+  category leaves the local board untouched. When both notes and tasks are imported, links follow
+  the actual restored filenames, including any suffixes added for conflicts.
 - **Learning** replaces. Merging two Macs' frecency tables produces a table describing neither.
 
 An `id` never travels with a clip: `items.id` is `UNIQUE`, so a re-import minting fresh identities is

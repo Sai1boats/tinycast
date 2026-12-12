@@ -21,6 +21,13 @@ if ! security find-identity -p codesigning | grep -q "$IDENTITY"; then
     exit 1
 fi
 
+# A Mac app group uses the signing certificate's team, independent of the app channel.
+TEAM="$(security find-certificate -c "$IDENTITY" -p | openssl x509 -noout -subject -nameopt multiline \
+    | awk '$1 == "organizationalUnitName" {print $3; exit}')" || TEAM=""
+if [[ "$TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
+    BUILD_SETTINGS+=("TINYCAST_TEAM_PREFIX=$TEAM.")
+fi
+
 echo "▸ Building signed Tinycast.app (Release)…"
 xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
     -derivedDataPath "$DERIVED" \

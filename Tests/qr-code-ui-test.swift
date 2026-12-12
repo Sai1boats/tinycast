@@ -20,10 +20,12 @@ struct QRCodeUITests {
         for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
             for scale in [1.0, 1.1, 1.2] {
                 let metrics = InterfaceMetrics(scale: scale)
+                palette.query = scale == 1.2 ? "An unsubmitted new code" : entries[0].content
+                precondition(coordinator.hasPendingInput(for: entries[0]) == (scale == 1.2))
                 let view = QRCodeView(entries: entries, selected: entries[0], scroll: ScrollIntent(kind: .top),
                                       onSelect: { _ in }, onActions: { _ in })
                     .safeAreaInset(edge: .top, spacing: 0) {
-                        Text("https://tinycast.app").font(metrics.typography.searchField)
+                        Text(palette.query).font(metrics.typography.searchField)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, metrics.spacing.xxl)
                             .frame(height: metrics.size.headerHeight + metrics.size.headerPadding)

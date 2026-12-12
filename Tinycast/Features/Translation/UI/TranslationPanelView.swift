@@ -41,7 +41,6 @@ struct TranslationPanelView: View {
     private var header: some View {
         HStack(spacing: Theme.Spacing.md) {
             Text("Quick Translate").font(.title3.weight(.medium)).lineLimit(1)
-            engineMenu
             if let app = coordinator.capturedAppName {
                 Text("From \(app)")
                     .font(.caption)
@@ -55,29 +54,44 @@ struct TranslationPanelView: View {
                 ProgressView().controlSize(.small)
             }
             Spacer()
-            TranslationToolButton(title: "Smaller Text", symbol: "textformat.size.smaller") {
-                coordinator.adjustTextSize(by: -Theme.Size.translationTextStep)
-            }
-            .keyboardShortcut("-", modifiers: .command)
-            .disabled(coordinator.textSize <= Theme.Size.translationTextMinimum)
-            TranslationToolButton(title: "Larger Text", symbol: "textformat.size.larger") {
-                coordinator.adjustTextSize(by: Theme.Size.translationTextStep)
-            }
-            .keyboardShortcut("=", modifiers: .command)
-            .disabled(coordinator.textSize >= Theme.Size.translationTextMaximum)
+            optionsMenu
             TranslationToolButton(
                 title: coordinator.isExpanded ? "Restore Size" : "Expand",
                 symbol: coordinator.isExpanded
                     ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                 action: coordinator.toggleExpanded)
-            TranslationToolButton(
-                title: "Translation Settings", symbol: "gearshape", action: coordinator.openSettings)
             TranslationToolButton(title: "Keep on Top", symbol: coordinator.isPinned ? "pin.fill" : "pin") {
                 coordinator.isPinned.toggle()
             }
             .accessibilityValue(coordinator.isPinned ? String(localized: "On") : String(localized: "Off"))
             TranslationToolButton(title: "Close", symbol: "xmark", action: coordinator.close)
         }
+    }
+
+    private var optionsMenu: some View {
+        Menu {
+            Button("Smaller Text", systemImage: "textformat.size.smaller") {
+                coordinator.adjustTextSize(by: -Theme.Size.translationTextStep)
+            }
+            .keyboardShortcut("-", modifiers: .command)
+            .disabled(coordinator.textSize <= Theme.Size.translationTextMinimum)
+            Button("Larger Text", systemImage: "textformat.size.larger") {
+                coordinator.adjustTextSize(by: Theme.Size.translationTextStep)
+            }
+            .keyboardShortcut("=", modifiers: .command)
+            .disabled(coordinator.textSize >= Theme.Size.translationTextMaximum)
+            Divider()
+            Button("Translation Settings…", action: coordinator.openSettings)
+        } label: {
+            Image(systemName: "gearshape")
+                .frame(minWidth: Theme.Size.translationTool, minHeight: Theme.Size.translationTool)
+                .foregroundStyle(Theme.Colors.textSecondary)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .help(String(localized: "Options"))
+        .accessibilityLabel(Text("Options"))
     }
 
     private var engineMenu: some View {
@@ -94,12 +108,11 @@ struct TranslationPanelView: View {
                     }
                 }
             }
-            Divider()
-            Button("Translation Settings…", action: coordinator.openSettings)
         } label: {
             HStack(spacing: Theme.Spacing.sm) {
                 Text(coordinator.activeEngine == .ai ? String(localized: "AI Translate") : coordinator.activeEngine.title)
                     .lineLimit(1)
+                    .truncationMode(.tail)
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold))
             }
             .padding(.horizontal, Theme.Spacing.md)
@@ -116,15 +129,20 @@ struct TranslationPanelView: View {
     private var languages: some View {
         @Bindable var coordinator = coordinator
         return HStack(spacing: Theme.Spacing.lg) {
+            engineMenu
+                .disabled(coordinator.isComposingSource)
             TranslationLanguageMenu(value: $coordinator.source, isTarget: false)
+                .disabled(coordinator.isComposingSource)
             TranslationToolButton(title: "Swap Languages", symbol: "arrow.left.arrow.right", action: coordinator.swapLanguages)
+                .disabled(coordinator.isComposingSource)
             TranslationLanguageMenu(value: $coordinator.destination, isTarget: true)
+                .disabled(coordinator.isComposingSource)
             Button(action: coordinator.submit) {
                 Text(coordinator.isTranslating ? "Stop" : "Translate")
             }
             .buttonStyle(.modalAction(.primary, fillsWidth: false))
             .keyboardShortcut(.return, modifiers: .command)
-            .disabled(!coordinator.canTranslate)
+            .disabled(!coordinator.canTranslate || coordinator.isComposingSource)
         }
     }
 
@@ -141,12 +159,15 @@ struct TranslationPanelView: View {
             TranslationToolButton(title: "Previous Translation", symbol: "arrow.up") {
                 coordinator.browseHistory(older: true)
             }
+            .disabled(!coordinator.canBrowseHistory(older: true))
             TranslationToolButton(title: "Next Translation", symbol: "arrow.down") {
                 coordinator.browseHistory(older: false)
             }
+            .disabled(!coordinator.canBrowseHistory(older: false))
             TranslationToolButton(title: "Clear Source", symbol: "eraser") { coordinator.text = "" }
-                .disabled(coordinator.text.isEmpty)
+                .disabled(coordinator.text.isEmpty || coordinator.isComposingSource)
             TranslationToolButton(title: "Read Clipboard", symbol: "clipboard", action: coordinator.readClipboard)
+                .disabled(coordinator.isComposingSource)
             TranslationToolButton(title: "Copy Source", symbol: "doc.on.doc") { coordinator.copy(coordinator.text) }
                 .disabled(coordinator.text.isEmpty)
         } content: {
@@ -161,7 +182,7 @@ struct TranslationPanelView: View {
                 TranslationTextEditor(
                     text: $coordinator.text, fontSize: coordinator.textSize,
                     onSubmit: { if !coordinator.isTranslating { coordinator.submit() } },
-                    onHistory: coordinator.browseHistory)
+                    onHistory: coordinator.browseHistory, onCompositionChange: coordinator.sourceCompositionChanged)
             }
         }
     }
@@ -182,14 +203,6 @@ struct TranslationPanelView: View {
                 coordinator.showsBilingual.toggle()
             }
             .disabled(coordinator.displayedResult == nil)
-            TranslationToolButton(title: "Copy Translation", symbol: "doc.on.doc") {
-                coordinator.copy(coordinator.result?.text ?? "")
-            }
-            .keyboardShortcut("c", modifiers: [.command, .shift])
-            .disabled(coordinator.result == nil)
-            TranslationToolButton(title: "Paste Translation", symbol: "arrow.up.doc", action: coordinator.pasteResult)
-                .keyboardShortcut(.return, modifiers: [.command, .shift])
-                .disabled(coordinator.result == nil)
         } content: {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 if let reasoning = coordinator.reasoning {
@@ -233,9 +246,7 @@ struct TranslationPanelView: View {
                         .fixedSize()
                 }
                 Spacer(minLength: Theme.Spacing.sm)
-                Text("⌥↑ / ⌥↓ History · ⌘− / ⌘= Text Size")
-                    .lineLimit(1)
-                    .fixedSize()
+                resultActions
             }
             if !coordinator.fallbackReason.isEmpty {
                 Text(coordinator.fallbackReason)
@@ -245,6 +256,28 @@ struct TranslationPanelView: View {
         }
         .font(.caption)
         .foregroundStyle(Theme.Colors.textTertiary)
+    }
+
+    private var resultActions: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Button {
+                coordinator.copy(coordinator.result?.text ?? "")
+            } label: {
+                Label("Copy Translation", systemImage: "doc.on.doc").lineLimit(1)
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .disabled(coordinator.result == nil)
+            Button(action: coordinator.pasteResult) {
+                let title = coordinator.pasteDestinationName.map { String(localized: "Paste to \($0)") }
+                    ?? String(localized: "Paste Translation")
+                Label(title, systemImage: "arrow.up.doc")
+                    .lineLimit(1)
+                    .help(title)
+            }
+            .keyboardShortcut(.return, modifiers: [.command, .shift])
+            .disabled(!coordinator.canPasteResult || coordinator.isComposingSource)
+        }
+        .buttonStyle(.modalAction(.standard, fillsWidth: false))
     }
 
     private func engineTitle(_ engine: TranslationEngine, model: String?, compact: Bool = false) -> String {
@@ -314,6 +347,7 @@ private struct TranslationPane<Tools: View, Content: View>: View {
 }
 
 private struct TranslationToolButton: View {
+    @Environment(\.isEnabled) private var isEnabled
     let title: String
     let symbol: String
     let action: () -> Void
@@ -326,6 +360,7 @@ private struct TranslationToolButton: View {
         }
             .buttonStyle(.plain)
             .foregroundStyle(Theme.Colors.textSecondary)
+            .opacity(isEnabled ? 1 : 0.45)
             .contentShape(Rectangle())
             .help(label)
             .accessibilityLabel(label)
@@ -359,7 +394,7 @@ private struct TranslationLanguageMenu: View {
         } label: {
             HStack {
                 Spacer()
-                Text(title)
+                Text(title).lineLimit(1)
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold))
                 Spacer()
             }

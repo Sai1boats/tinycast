@@ -13,13 +13,8 @@ struct NotesView: View {
                 NoteEditorHeaderView()
                 ZStack(alignment: .topTrailing) {
                     VStack(spacing: 0) {
-                        if case .conflict = notes.saveState {
-                            HStack {
-                                Text("Modified on disk").foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Keep Draft") { notes.resolveConflict(keepDraft: true) }
-                                Button("Load Disk Version") { notes.resolveConflict(keepDraft: false) }
-                            }.padding(Theme.Spacing.md).background(Theme.Colors.cardFill)
+                        if case .conflict(let disk) = notes.saveState {
+                            NoteConflictView(disk: disk, draft: notes.editorInput.source)
                         }
                         content
                     }
@@ -36,6 +31,10 @@ struct NotesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: notes.saveState) { _, state in
+            if case .conflict = state { return }
+            notes.showsChanges = false
+        }
         .background(Theme.Colors.panelScrim)
         .background(GlassEffectView())
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))

@@ -20,6 +20,13 @@ final class PomodoroCoordinator {
         self.appIndex = appIndex
         self.core = core
         store.onPhaseCompleted = { [weak self] phase in self?.announce(phase) }
+        store.onSharedConfiguration = { [weak settings] configuration in
+            guard let settings else { return }
+            settings.pomodoroFocusMinutes = configuration.focusMinutes
+            settings.pomodoroShortBreakMinutes = configuration.shortBreakMinutes
+            settings.pomodoroLongBreakMinutes = configuration.longBreakMinutes
+            settings.pomodoroLongBreakEvery = configuration.longBreakEvery
+        }
     }
 
     var state: PomodoroState { store.state }

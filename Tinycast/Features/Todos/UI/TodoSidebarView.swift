@@ -3,6 +3,8 @@ import SwiftUI
 struct TodoSidebarView: View {
     @Environment(TodosCoordinator.self) private var coordinator
 
+    let openCounts: [TodoViewScope: Int]
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
             smartViewsSection
@@ -35,8 +37,7 @@ struct TodoSidebarView: View {
         tint: Color
     ) -> some View {
         let active = coordinator.scope == scope
-        let count = TodoListFilter.openCount(
-            for: scope, in: coordinator.items, now: .now, calendar: .current)
+        let count = openCounts[scope, default: 0]
         return Button {
             coordinator.selectScope(scope)
         } label: {
@@ -93,8 +94,7 @@ struct TodoSidebarView: View {
 
     private func projectRow(_ name: String) -> some View {
         let active = coordinator.scope == .project(name)
-        let count = TodoListFilter.openCount(
-            for: .project(name), in: coordinator.items, now: .now, calendar: .current)
+        let count = openCounts[.project(name), default: 0]
         let color = Color(todoProjectHex: coordinator.projectColorHex(for: name))
         return Button {
             coordinator.selectScope(.project(name))
@@ -136,7 +136,7 @@ struct TodoSidebarView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.Colors.textSecondary)
                     Spacer()
-                    Text(verbatim: "\(snapshot.todayCount) · \(snapshot.todayMinutes)m")
+                    Text(verbatim: "\(snapshot.todayCount) · \(String(localized: "\(snapshot.todayMinutes) min"))")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(Theme.Colors.textTertiary)
                 }
@@ -200,7 +200,7 @@ struct TodoSidebarView: View {
                     .font(.title2.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer()
-                Text(verbatim: "\(snapshot.todayCount) · \(snapshot.todayMinutes)m")
+                Text(verbatim: "\(snapshot.todayCount) · \(String(localized: "\(snapshot.todayMinutes) min"))")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(Theme.Colors.textTertiary)
             }

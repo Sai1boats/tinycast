@@ -35,6 +35,10 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 `quicklinks`, `snippets`, `customCommands` and `dictionary`. Selecting a disabled feature does not
 enable it, and Tab stays at root until that feature is enabled.
 
+The `finderMenu` section stores `order`, `hidden`, `folders` and `workflows` as lists of strings.
+The last list references existing workflows by UUID. macOS retains control of Finder extension
+activation. See [Finder menu](finder-menu.md).
+
 ## Layout
 
 | File | Role |

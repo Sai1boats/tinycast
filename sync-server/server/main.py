@@ -14,7 +14,7 @@ class Listener(uvicorn.Server):
         return nullcontext()
 
 
-async def main():
+async def main(host="0.0.0.0"):
     runtime = Runtime(Config.load())
     config = runtime.config
     stop = asyncio.Event()
@@ -26,9 +26,9 @@ async def main():
         for kind, port in [("notes", 60001), ("todos", 60002)]:
             sock = sockets.enter_context(socket.socket())
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.bind(("0.0.0.0", port))
+            sock.bind((host, port))
             options = {} if config.http else dict(ssl_certfile=str(config.tls.cert), ssl_keyfile=str(config.tls.key))
-            server = Listener(uvicorn.Config(create_app(kind, runtime), host="0.0.0.0", port=port, ws="none",
+            server = Listener(uvicorn.Config(create_app(kind, runtime), host=host, port=port, ws="none",
                                              lifespan="off", access_log=False, proxy_headers=False,
                                              timeout_graceful_shutdown=4, **options))
             servers.append((server, sock))

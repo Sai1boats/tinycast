@@ -10,7 +10,7 @@ camera preview, and individual events as searchable launcher entries.
 - **Nothing polls, and there is one timer.** `.EKEventStoreChanged` is the reload signal, held
   through the RAII `NotificationToken`, and `NSWorkspace.didWakeNotification` covers the sleep it
   cannot. `MeetingClock` is the only timer: one tick on the minute boundary, running **while
-  something is watching** — the palette, the menu bar, or auto join. With all three off, an idle Mac
+  something is watching** — the palette, the dashboard, the menu bar, or auto join. With all four off, an idle Mac
   owns no timer at all. `CalendarCoordinator.applyClock` is the one place that decides, and the
   clock's `Task` is stored and cancelled in `stop()` and in an `isolated deinit`.
 - **Auto join fires at most once per meeting per launch**, and only for a meeting starting at or

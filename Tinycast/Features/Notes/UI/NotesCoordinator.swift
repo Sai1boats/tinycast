@@ -4,7 +4,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class NotesCoordinator {
-    private enum Presentation {
+    private enum Presentation: Equatable {
+        case linked(NoteID)
         case editor
         case create
         case search
@@ -37,6 +38,8 @@ final class NotesCoordinator {
     var sidebarFilter = NoteSidebarFilter.all
     enum Menu { case outline, actions }
     var menu: Menu?
+    var showsChanges = false
+    private(set) var resolvingConflict = false
     private var imports: [UUID: Task<Void, Never>] = [:]
     var remoteSync: RemoteSyncStore { core.remoteSync }
     var notesDirectory: URL { store.notesDirectory }
@@ -133,6 +136,11 @@ final class NotesCoordinator {
         await store.flush()
     }
 
+    func openEditor() {
+        guard settings.notesEnabled else { return }
+        request(.editor)
+    }
+
     func toggle() {
         if windowController.isVisible {
             hide()
@@ -145,6 +153,27 @@ final class NotesCoordinator {
         if !isSidebarVisible { toggleSidebar() }
         sidebarFilter = .all
         request(.create)
+    }
+
+    func createTask() {
+        guard let id = store.activeID, let line = windowController.taskText(in: store.source),
+            let entry = TodoQuickEntry.parse(
+                line, now: .now, calendar: .current, projects: core.todosCoordinator.board.projects)
+        else {
+            core.showMessage(String(localized: "Select text on one line or place the cursor in it."), tone: .danger)
+            return
+        }
+        core.todosCoordinator.showQuickEntry(
+            title: entry.title, reminder: entry.reminder, plannedDay: entry.plannedDay,
+            project: entry.project, sourceNote: id.rawValue)
+    }
+
+    func openSourceNote(_ filename: String) {
+        guard settings.notesEnabled, let name = LocalTodo.noteFilename(filename) else {
+            core.showMessage(String(localized: "Source note unavailable."), tone: .danger)
+            return
+        }
+        request(.linked(NoteID(rawValue: name)))
     }
 
     func searchNotes() {
@@ -186,6 +215,8 @@ final class NotesCoordinator {
     func handleEscape() {
         if menu != nil {
             menu = nil
+        } else if showsChanges {
+            showsChanges = false
         } else if switcherRename.isActive {
             cancelSwitcherRename()
         } else if isSwitcherPresented {
@@ -416,6 +447,14 @@ final class NotesCoordinator {
 
     private func present(_ presentation: Presentation) async {
         switch presentation {
+        case .linked(let id):
+            guard store.summaries.contains(where: { $0.id == id }) else {
+                core.showMessage(String(localized: "Source note unavailable."), tone: .danger)
+                return
+            }
+            sidebarFilter = .all
+            windowController.show(focusEditor: true)
+            select(id)
         case .editor:
             menu = nil
             closeSwitcher()
@@ -624,17 +663,25 @@ extension NotesCoordinator {
         }
     }
 
-    func resolveConflict(keepDraft: Bool) {
+    enum Resolution { case keep, reload, copy }
+
+    func resolveConflict(_ resolution: Resolution) {
+        guard !resolvingConflict else { return }
+        resolvingConflict = true
         runOperation { [weak self] _ in
-            if keepDraft {
-                await self?.store.resolveConflictKeepDraft()
-            } else {
-                await self?.store.resolveConflictLoadDisk()
+            guard let self else { return }
+            defer { resolvingConflict = false }
+            guard !Task.isCancelled else { return }
+            switch resolution {
+            case .keep: await store.resolveConflictKeepDraft()
+            case .reload: await store.resolveConflictLoadDisk()
+            case .copy: await store.resolveConflictSaveCopy()
             }
         }
     }
 
     private func dismissWorkspace() {
+        showsChanges = false
         menu = nil
         switcherRename.cancel()
         for task in imports.values { task.cancel() }

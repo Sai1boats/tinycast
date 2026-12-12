@@ -31,6 +31,7 @@ struct BackupBundle: Sendable {
     }
     var snippetsDirectory: URL { directory(for: .snippets) }
     var notesDirectory: URL { directory(for: .notes) }
+    var todosURL: URL { directory(for: .todos).appendingPathComponent("board.json") }
 
     func learningURL(_ part: LearningPart) -> URL {
         directory(for: .learning).appendingPathComponent("\(part.rawValue).json")
@@ -44,6 +45,7 @@ struct BackupBundle: Sendable {
         if categories.contains(.clipboard) { try create(clipboardImagesDirectory) }
         if categories.contains(.snippets) { try create(snippetsDirectory) }
         if categories.contains(.notes) { try create(notesDirectory) }
+        if categories.contains(.todos) { try create(directory(for: .todos)) }
         if categories.contains(.learning) { try create(directory(for: .learning)) }
     }
 
@@ -138,7 +140,7 @@ struct BackupBundle: Sendable {
     func documents(in directory: URL, extension ext: String) -> [(name: String, contents: String)] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return names.sorted().compactMap { name in
-            guard Self.isSafeName(name), (name as NSString).pathExtension == ext,
+            guard Self.isSafeName(name), (name as NSString).pathExtension.lowercased() == ext,
                 let contents = try? String(
                     contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
             else { return nil }
